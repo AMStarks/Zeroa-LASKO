@@ -151,7 +151,7 @@ class LASKOService: ObservableObject {
         print("🔍 LASKO: Creating headless auth request (nonce) for Zeroa…")
         let req = LASKOAuthRequest(
             appName: "LASKO",
-            appId: Bundle.main.bundleIdentifier ?? "com.telestai.LASKO",
+            appId: Bundle.main.bundleIdentifier ?? "com.tls.LASKO",
             permissions: ["post", "read"],
             callbackURL: "lasko://auth/callback",
             username: nil,
@@ -211,7 +211,7 @@ class LASKOService: ObservableObject {
         if appGroupsService.sharedDefaults?.object(forKey: "lasko_auth_request_nonce") == nil {
             let req = LASKOAuthRequest(
             appName: "LASKO",
-                appId: Bundle.main.bundleIdentifier ?? "com.telestai.LASKO",
+                appId: Bundle.main.bundleIdentifier ?? "com.tls.LASKO",
             permissions: ["post", "read"],
             callbackURL: "lasko://auth/callback",
                 username: nil,
