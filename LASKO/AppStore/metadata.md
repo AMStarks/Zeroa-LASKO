@@ -3,7 +3,7 @@
 Apple ID: `6845801142`  
 Bundle ID: `com.tls.LASKO`  
 SKU: `LASKO-001`  
-Version: `1.0` (build `1`)  
+Version: `1.0` (build `2`)  
 Team: MEOW MINING PTY LTD (`6G7Y6HSS5H`)
 
 Drafted from `LASKO/README.md`, integration notes, and the shipping SwiftUI code. Do not paste marketing claims the binary does not support.
@@ -33,14 +33,12 @@ What you can do
 • Switch light/dark theme and reach support contact details  
 
 How sign-in works
-LASKO does not create a separate email/password account. It asks Zeroa (the companion Telestai wallet) to approve access. Approval uses App Groups plus optional deep links (`lasko://` / `zeroa://`). Your TLS address and Halo session token are what authorize posting.
+LASKO does not create a separate email/password account. It asks Zeroa (the companion Telestai wallet, free on the App Store) to approve access. Approval uses App Groups plus deep links (`lasko://` / `zeroa://`). Your TLS address and Halo session token are what authorize posting. LASKO itself stores no passwords.
 
 Built for iPhone and iPad. Part of the Telestai ecosystem.
 
 ### Keywords (max 100 chars)
 telestai,social,decentralized,wallet,zeroa,tls,feed,posts,web3,blockchain
-
-Character count: 90
 
 ### Suggested categories
 - Primary: Social Networking  
@@ -65,14 +63,12 @@ MISSING (suggest: `© {year} MEOW MINING PTY LTD` — confirm legal name/year).
 
 ## Age rating (suggested answers)
 
-Based on a social feed + optional photo picker for attachments; no gambling, no unrestricted web browser, no frequent mature themes in the binary.
-
 | Question | Suggested answer |
 |----------|------------------|
 | Cartoon or Fantasy Violence | None |
 | Realistic Violence | None |
 | Prolonged Graphic or Sadistic Violence | None |
-| Profanity or Crude Humor | None / Infrequent (UGC risk — see note) |
+| Profanity or Crude Humor | None / Infrequent (UGC) |
 | Mature / Suggestive Themes | None |
 | Horror / Fear Themes | None |
 | Medical / Treatment Information | None |
@@ -84,9 +80,7 @@ Based on a social feed + optional photo picker for attachments; no gambling, no 
 | **User-Generated Content** | **Yes** (posts & comments) |
 | Messaging / Chat | Yes (public posts/comments; not private IMs in this build) |
 
-UGC note: enable App Store “Users Can Share Content” / moderation controls declaration. In-app support email exists; a public reporting/blocking flow is limited — owner should confirm moderation process for review.
-
-Suggested age band: **12+** (because of UGC social networking).
+Suggested age band: **12+** (UGC social networking). Report/block is not in 1.0 (owner decision); Support email is available.
 
 ---
 
@@ -104,82 +98,79 @@ On-device / App Group:
 |-----------|----------|---------------------|-----------|---------|
 | User ID / wallet address (TLS) | Yes (from Zeroa; sent as `X-TLS-Address` / post author) | Yes | No | App functionality |
 | User content (posts, comments, optional images) | Yes (sent to Halo API when posting) | Yes | No | App functionality |
-| Device ID | No (not observed) | — | — | — |
+| Device ID | No | — | — | — |
 | Contact info | No automatic collection; support email is user-initiated only | — | — | — |
 | Location | No | — | — | — |
-| Purchases | None. Subscription / FluxDrive "Select" buttons are non-functional placeholders (no StoreKit, no payment sent) | — | — | — |
+| Purchases | No (subscription / storage UI gated off for 1.0) | — | — | — |
 | Usage / analytics SDKs | No third-party analytics SDK observed | — | — | — |
 | Diagnostics | Only if Apple crash reporting enabled by developer | Possibly | No | App functionality / diagnostics |
 | Advertising data | No | — | No | — |
 
 **Tracking:** No ATT / advertising SDK observed → declare **No, we do not track users**.
 
-Private keys / recovery phrases: **not handled by LASKO**; they remain in Zeroa. Do not claim LASKO stores seed phrases.
+Private keys / recovery phrases: **not handled by LASKO**; they remain in Zeroa. LASKO stores no passwords.
 
 ---
 
-## App Review notes (paste into ASC)
+## App Review notes (ready to paste)
 
-App name: LASKO  
-Bundle: com.tls.LASKO  
-Version: 1.0 (1)
+```
+LASKO 1.0 (2) — App Review notes
 
-Sign-in / test account
-• LASKO has no email/password login and no demo password.  
-• Identity is provided by the companion wallet app **Zeroa** (same developer team).  
-• To review posting: install Zeroa from the same account/team, create or restore a TestNet/MainNet wallet as appropriate, then in LASKO tap **Log in via Zeroa**.  
-• LASKO writes an auth request to App Group `group.com.tls.zeroa-lasko` and may open `zeroa://`; after approval, LASKO reads the response (or `lasko://auth/callback`).  
-• If Zeroa is not installed, LASKO remains readable for the welcome screen and will show “Not connected to Zeroa” / waiting UI; posting and live Halo feed require Zeroa + network access to `halo.telestai.io`.
+SIGN-IN (required)
+LASKO has no email/password login and stores no passwords. Identity comes from the companion wallet app Zeroa (App Store Apple ID 6799855792), free to download.
 
-What to tap
-1. Launch LASKO → welcome (“Decentralized Social Media”).  
-2. Tap **Log in via Zeroa** → approve in Zeroa.  
-3. Feed loads; use the pencil button to compose (authenticated only).  
-4. Side menu (☰): FluxDrive, Subscription, Settings, Support.
+Steps for the reviewer:
+1. Install Zeroa from the App Store (search “Zeroa” or use Apple ID 6799855792).
+2. Open Zeroa and create a new wallet, or open an existing one. No cryptocurrency funds are needed to review LASKO.
+3. Open LASKO and tap “Log in via Zeroa” (or Get Started after connecting).
+4. LASKO hands off to Zeroa via the zeroa:// URL scheme and an App Group auth request.
+5. In Zeroa, approve the LASKO access request.
+6. Control returns to LASKO via lasko://auth/callback (and/or App Group). LASKO then shows Connected to Zeroa.
 
-No special demo credentials are shipped in this build. If Apple needs a pre-provisioned wallet, the owner must supply one (MISSING).
+WHAT TO TEST AFTER SIGN-IN
+• Browse the chronological feed (Halo network).
+• Open a post and view comments.
+• Compose a new post with the pencil button.
+• Comment on a post.
+• Open the side menu (☰): Settings, Support & Help, Theme.
+• Profile via the person icon.
 
-Contact for review questions: support@telestai.org (in-app). HTTPS support page: MISSING.
+NOTES
+• LASKO itself stores no passwords and does not hold recovery phrases; those stay in Zeroa.
+• Network access to https://halo.telestai.io/api is required for the live feed and posting.
+• Contact: support@telestai.org (shown under Support & Help).
+```
 
 ---
 
-## App Review risks (fix before submitting)
+## Feature gates (1.0)
 
-1. **Placeholder paywalls (Guideline 2.1 / 3.1.1).** Side menu → *Subscription* ("Unlock AI Features", 10 TLS / month) and *FluxDrive Storage* (Basic/Plus/Pro, TLS / mo) present digital upgrades priced in crypto. `SubscriptionSheetView.subscribe()` just waits and dismisses; FluxDrive "Select" is a TODO; storage usage is a hard-coded `0.8 GB`. Reviewers will treat these as either broken features or digital goods sold outside IAP. **Recommend hiding both menu items for 1.0** (or wiring StoreKit IAP).
-2. **"AI Features" copy** in the subscription sheet — LASKO has no AI feature in this build.
-3. **Reviewer cannot sign in without Zeroa.** No in-app demo mode is reachable by reviewers (the screenshot demo flag is launch-argument only). Zeroa must be live on the store (or provided via TestFlight) and review notes must explain the flow.
-4. **UGC (Guideline 1.2).** Social apps need: a way to report objectionable content, block abusive users, and a published contact. Only an email row exists in Support. Add report/block or expect rejection.
-5. **Feed requires Zeroa + Halo token.** Without auth, `fetchPosts()` returns early with "Missing TLS address. Connect Zeroa." — reviewers will see an empty feed unless they connect.
+`LASKOFeatureFlags.swift`:
+- `fluxDriveEnabled = false` — hides FluxDrive menu + sheet
+- `subscriptionEnabled = false` — hides Subscription menu + sheet
+
+Source files for those screens remain in the project for a later release.
 
 ---
 
 ## Screenshots
 
-Captured on iOS 27.2 Simulator with launch arg `-UI_TEST_SCREENSHOTS` (mock posts from `Post.mockPosts`, fake TLS address `tLsDemoScreenshotAddress0001`; no real keys or personal data). Re-run via `LASKOUITests/AppStoreScreenshotTests`.
-
-Upload set:
+Upload set under `LASKO/AppStore/screenshots/`:
 
 | File | iPhone 6.9" (1320×2868) | iPad 13" (2064×2752) |
 |------|------|------|
 | `01-welcome.png` | ✓ | ✓ |
 | `02-feed.png` | ✓ | ✓ |
-| `03-side-menu.png` | ✓ | ✓ |
+| `03-side-menu.png` | ✓ (Settings / Support / Theme only) | ✓ |
 
-`screenshots/not-for-upload/` holds `04-subscription` and `05-fluxdrive` for both sizes — **do not upload** while those screens are placeholders.
-
-Not captured: post composer, comments, profile (composer needs a real Zeroa signature; profile nav didn't trigger in the UI test). Can be added after the risks above are resolved.
+Older Subscription / FluxDrive captures (if any) stay under `screenshots/not-for-upload/` — do not upload.
 
 ---
 
-## Owner input still MISSING
+## Owner input still MISSING (listing only)
 
 1. Public **Support URL** (https)  
-2. Confirm **Privacy Policy URL** covers LASKO (`https://docs.telestai.com/privacy` or new page)  
+2. Confirm **Privacy Policy URL** covers LASKO  
 3. **Marketing URL** (optional)  
 4. **Copyright** string  
-5. Whether ASC should use a **reviewer Zeroa wallet / seed** (do not put real funds)  
-6. Final **category** confirmation  
-7. UGC **moderation / reporting** description for App Review if required  
-8. Decision: **hide Subscription + FluxDrive** for 1.0, or implement IAP (see risks)
-9. Report/block approach for UGC
-10. Is **Zeroa** live on the App Store / available to reviewers?

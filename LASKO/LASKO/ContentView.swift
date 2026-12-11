@@ -331,8 +331,12 @@ struct ModernFeedView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 20)
-                .sheet(isPresented: $showFluxDriveSheet) { FluxDriveView() }
-                .sheet(isPresented: $showSubscriptionSheet) { SubscriptionSheetView() }
+                .sheet(isPresented: $showFluxDriveSheet) {
+                    if LASKOFeatureFlags.fluxDriveEnabled { FluxDriveView() }
+                }
+                .sheet(isPresented: $showSubscriptionSheet) {
+                    if LASKOFeatureFlags.subscriptionEnabled { SubscriptionSheetView() }
+                }
                 .sheet(isPresented: $showSettingsSheet) { LASKOSettingsView() }
                 .sheet(isPresented: $showSupportSheet) { LASKOSupportView() }
                 
@@ -409,9 +413,11 @@ struct ModernFeedView: View {
                 LASKOSideMenuView(close: {
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                 }, openFluxDrive: {
+                    guard LASKOFeatureFlags.fluxDriveEnabled else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                     showFluxDriveSheet = true
                 }, openSubscription: {
+                    guard LASKOFeatureFlags.subscriptionEnabled else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                     showSubscriptionSheet = true
                 }, openSettings: {
@@ -1284,8 +1290,12 @@ struct LASKOSideMenuView: View {
                 Divider().background(LASKDesignSystem.Colors.border)
 
                 Group {
-                    sideRowAsset(title: "FluxDrive Storage", assetName: "FluxIcon", action: openFluxDrive)
-                    sideRow(title: "Subscription", systemImage: "lock.shield", action: openSubscription)
+                    if LASKOFeatureFlags.fluxDriveEnabled {
+                        sideRowAsset(title: "FluxDrive Storage", assetName: "FluxIcon", action: openFluxDrive)
+                    }
+                    if LASKOFeatureFlags.subscriptionEnabled {
+                        sideRow(title: "Subscription", systemImage: "lock.shield", action: openSubscription)
+                    }
                     sideRow(title: "Settings", systemImage: "gearshape.fill", action: openSettings)
                     sideRow(title: "Support & Help", systemImage: "questionmark.circle.fill", action: openSupport)
                     sideRow(title: "Theme: \(themeManager.currentTheme)", systemImage: "paintbrush.fill", action: {
