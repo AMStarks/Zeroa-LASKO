@@ -4,7 +4,7 @@ class AppGroupsService {
     static let shared = AppGroupsService()
     
     // App Group identifier - both apps will use this
-    private let appGroupIdentifier = "group.com.telestai.zeroa-lasko"
+    private let appGroupIdentifier = "group.com.tls.zeroa-lasko"
     let sharedDefaults: UserDefaults?
     
     init() {

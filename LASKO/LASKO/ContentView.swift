@@ -210,6 +210,7 @@ struct ContentView: View {
         .onAppear {
             // If Zeroa isn't installed/running and button is tapped, the request will be stored.
             // No auto-connect here to ensure the user sees the prompt.
+            // Screenshot demo stays on welcome until the UI test taps Get Started.
         }
         .onChange(of: laskoService.isAuthenticatedWithZeroa, initial: false) { _, isAuthed in
             if isAuthed {
@@ -330,8 +331,12 @@ struct ModernFeedView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 20)
-                .sheet(isPresented: $showFluxDriveSheet) { FluxDriveView() }
-                .sheet(isPresented: $showSubscriptionSheet) { SubscriptionSheetView() }
+                .sheet(isPresented: $showFluxDriveSheet) {
+                    if LASKOFeatureFlags.fluxDriveEnabled { FluxDriveView() }
+                }
+                .sheet(isPresented: $showSubscriptionSheet) {
+                    if LASKOFeatureFlags.subscriptionEnabled { SubscriptionSheetView() }
+                }
                 .sheet(isPresented: $showSettingsSheet) { LASKOSettingsView() }
                 .sheet(isPresented: $showSupportSheet) { LASKOSupportView() }
                 
@@ -371,7 +376,11 @@ struct ModernFeedView: View {
                         .padding(.bottom, 100) // Extra padding for floating button
                     }
                     .refreshable {
-                        await laskoService.fetchPosts()
+                        if LASKOService.isScreenshotDemoMode {
+                            laskoService.loadMockData()
+                        } else {
+                            await laskoService.fetchPosts()
+                        }
                     }
                     // If unauthenticated, show a small inline banner but still show feed
                     if !laskoService.isAuthenticatedWithZeroa {
@@ -404,9 +413,11 @@ struct ModernFeedView: View {
                 LASKOSideMenuView(close: {
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                 }, openFluxDrive: {
+                    guard LASKOFeatureFlags.fluxDriveEnabled else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                     showFluxDriveSheet = true
                 }, openSubscription: {
+                    guard LASKOFeatureFlags.subscriptionEnabled else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                     showSubscriptionSheet = true
                 }, openSettings: {
@@ -459,8 +470,12 @@ struct ModernFeedView: View {
             ModernPostComposerView()
         }
         .onAppear {
-            Task {
-                await laskoService.fetchPosts()
+            if LASKOService.isScreenshotDemoMode {
+                laskoService.loadMockData()
+            } else {
+                Task {
+                    await laskoService.fetchPosts()
+                }
             }
         }
     }
@@ -1275,8 +1290,12 @@ struct LASKOSideMenuView: View {
                 Divider().background(LASKDesignSystem.Colors.border)
 
                 Group {
-                    sideRowAsset(title: "FluxDrive Storage", assetName: "FluxIcon", action: openFluxDrive)
-                    sideRow(title: "Subscription", systemImage: "lock.shield", action: openSubscription)
+                    if LASKOFeatureFlags.fluxDriveEnabled {
+                        sideRowAsset(title: "FluxDrive Storage", assetName: "FluxIcon", action: openFluxDrive)
+                    }
+                    if LASKOFeatureFlags.subscriptionEnabled {
+                        sideRow(title: "Subscription", systemImage: "lock.shield", action: openSubscription)
+                    }
                     sideRow(title: "Settings", systemImage: "gearshape.fill", action: openSettings)
                     sideRow(title: "Support & Help", systemImage: "questionmark.circle.fill", action: openSupport)
                     sideRow(title: "Theme: \(themeManager.currentTheme)", systemImage: "paintbrush.fill", action: {
