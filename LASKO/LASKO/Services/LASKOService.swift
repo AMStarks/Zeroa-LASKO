@@ -93,11 +93,31 @@ class LASKOService: ObservableObject {
         return baseURL
     }
     private let appGroupsService = AppGroupsService.shared
+
+    /// Launch-arg demo mode used only for App Store screenshot capture.
+    static var isScreenshotDemoMode: Bool {
+        ProcessInfo.processInfo.arguments.contains("-UI_TEST_SCREENSHOTS")
+    }
     
     init() {
         // Do not auto-check authentication on init; allow explicit user-triggered flow
         print("🔍 LASKO: LASKOService initialized with username: \(username)")
         print("🔍 LASKO: UserDefaults username: \(UserDefaults.standard.string(forKey: "lasko_username") ?? "nil")")
+        if Self.isScreenshotDemoMode {
+            enableScreenshotDemoMode()
+        }
+    }
+
+    /// Fake authenticated state + mock feed for simulator screenshots (no real keys).
+    func enableScreenshotDemoMode() {
+        isAuthenticatedWithZeroa = true
+        isConnectedToTelestai = true
+        currentTLSAddress = "tLsDemoScreenshotAddress0001"
+        username = "demo_builder"
+        loadMockData()
+        isLoading = false
+        errorMessage = nil
+        print("📸 LASKO: Screenshot demo mode enabled (mock posts, no real wallet)")
     }
     
     // MARK: - Zeroa Integration

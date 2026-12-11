@@ -210,6 +210,7 @@ struct ContentView: View {
         .onAppear {
             // If Zeroa isn't installed/running and button is tapped, the request will be stored.
             // No auto-connect here to ensure the user sees the prompt.
+            // Screenshot demo stays on welcome until the UI test taps Get Started.
         }
         .onChange(of: laskoService.isAuthenticatedWithZeroa, initial: false) { _, isAuthed in
             if isAuthed {
@@ -371,7 +372,11 @@ struct ModernFeedView: View {
                         .padding(.bottom, 100) // Extra padding for floating button
                     }
                     .refreshable {
-                        await laskoService.fetchPosts()
+                        if LASKOService.isScreenshotDemoMode {
+                            laskoService.loadMockData()
+                        } else {
+                            await laskoService.fetchPosts()
+                        }
                     }
                     // If unauthenticated, show a small inline banner but still show feed
                     if !laskoService.isAuthenticatedWithZeroa {
@@ -459,8 +464,12 @@ struct ModernFeedView: View {
             ModernPostComposerView()
         }
         .onAppear {
-            Task {
-                await laskoService.fetchPosts()
+            if LASKOService.isScreenshotDemoMode {
+                laskoService.loadMockData()
+            } else {
+                Task {
+                    await laskoService.fetchPosts()
+                }
             }
         }
     }
