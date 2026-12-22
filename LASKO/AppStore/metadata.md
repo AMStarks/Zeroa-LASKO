@@ -90,7 +90,7 @@ Suggested age band: **12+** (UGC social networking). Report/Block and in-app Acc
 
 External hosts used by LASKO:
 - `https://halo.telestai.io/api` — feed, posts, comments, Halo JWT auth
-- `https://www.telestai.io/api/ticket` (and `/lasko/api/ticket` if routed) — report / account-deletion tickets
+- `https://www.telestai.io/api/ticket` — report / account-deletion tickets (`source: "app"`)
 
 On-device / App Group:
 - Display username (`UserDefaults`)

@@ -153,7 +153,7 @@ struct ReportContentSheet: View {
         Task {
             let result = await LASKOTicketService.submit(
                 name: reporterName,
-                email: "lasko-reports+\(reporterAddress.prefix(12))@telestai.org",
+                email: "",
                 topic: LASKOTicketService.Topic.reportContent,
                 message: messageLines.joined(separator: "\n")
             )

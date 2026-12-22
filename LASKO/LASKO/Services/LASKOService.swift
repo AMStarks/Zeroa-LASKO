@@ -1079,7 +1079,7 @@ class LASKOService: ObservableObject {
 
         let ticket = await LASKOTicketService.submit(
             name: displayName,
-            email: "lasko-deletion+\(address.prefix(12))@telestai.org",
+            email: "",
             topic: LASKOTicketService.Topic.accountDeletion,
             message: [
                 "Account deletion request from LASKO iOS",

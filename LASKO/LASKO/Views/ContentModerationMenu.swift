@@ -74,7 +74,7 @@ struct ContentModerationMenu: View {
         Task {
             _ = await LASKOTicketService.submit(
                 name: reporter,
-                email: "lasko-blocks+\(address.prefix(12))@telestai.org",
+                email: "",
                 topic: LASKOTicketService.Topic.reportContent,
                 message: [
                     "LASKO user block (local + notify)",
