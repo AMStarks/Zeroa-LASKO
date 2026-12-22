@@ -93,11 +93,31 @@ class LASKOService: ObservableObject {
         return baseURL
     }
     private let appGroupsService = AppGroupsService.shared
+
+    /// Launch-arg demo mode used only for App Store screenshot capture.
+    static var isScreenshotDemoMode: Bool {
+        ProcessInfo.processInfo.arguments.contains("-UI_TEST_SCREENSHOTS")
+    }
     
     init() {
         // Do not auto-check authentication on init; allow explicit user-triggered flow
         print("🔍 LASKO: LASKOService initialized with username: \(username)")
         print("🔍 LASKO: UserDefaults username: \(UserDefaults.standard.string(forKey: "lasko_username") ?? "nil")")
+        if Self.isScreenshotDemoMode {
+            enableScreenshotDemoMode()
+        }
+    }
+
+    /// Fake authenticated state + mock feed for simulator screenshots (no real keys).
+    func enableScreenshotDemoMode() {
+        isAuthenticatedWithZeroa = true
+        isConnectedToTelestai = true
+        currentTLSAddress = "tLsDemoScreenshotAddress0001"
+        username = "demo_builder"
+        loadMockData()
+        isLoading = false
+        errorMessage = nil
+        print("📸 LASKO: Screenshot demo mode enabled (mock posts, no real wallet)")
     }
     
     // MARK: - Zeroa Integration
@@ -151,7 +171,7 @@ class LASKOService: ObservableObject {
         print("🔍 LASKO: Creating headless auth request (nonce) for Zeroa…")
         let req = LASKOAuthRequest(
             appName: "LASKO",
-            appId: Bundle.main.bundleIdentifier ?? "com.telestai.LASKO",
+            appId: Bundle.main.bundleIdentifier ?? "com.tls.LASKO",
             permissions: ["post", "read"],
             callbackURL: "lasko://auth/callback",
             username: nil,
@@ -211,7 +231,7 @@ class LASKOService: ObservableObject {
         if appGroupsService.sharedDefaults?.object(forKey: "lasko_auth_request_nonce") == nil {
             let req = LASKOAuthRequest(
             appName: "LASKO",
-                appId: Bundle.main.bundleIdentifier ?? "com.telestai.LASKO",
+                appId: Bundle.main.bundleIdentifier ?? "com.tls.LASKO",
             permissions: ["post", "read"],
             callbackURL: "lasko://auth/callback",
                 username: nil,
@@ -1033,19 +1053,88 @@ class LASKOService: ObservableObject {
     // MARK: - Username Management
     
     func getDisplayName(for address: String) -> String {
-        print("🔍 LASKO: getDisplayName called for address: \(address)")
-        print("🔍 LASKO: currentTLSAddress: \(currentTLSAddress ?? "nil")")
-        print("🔍 LASKO: username: \(username)")
-        
         // If this is the current user's address, return their username
         if address == currentTLSAddress {
-            print("✅ LASKO: Address matches current user, returning username: \(username)")
             return username
         }
         // For other users, return a shortened version of their address
-        let displayName = address.isEmpty ? "User" : String(address.prefix(8)) + "..."
-        print("✅ LASKO: Address is different user, returning shortened: \(displayName)")
-        return displayName
+        return address.isEmpty ? "User" : String(address.prefix(8)) + "..."
+    }
+
+    // MARK: - Account deletion (Guideline 5.1.1(v))
+
+    struct AccountDeletionResult {
+        let localCleared: Bool
+        let ticketSubmitted: Bool
+        let ticketReference: String?
+        let errorMessage: String?
+    }
+
+    /// Submits an off-chain deletion ticket (best effort), then clears all local LASKO state.
+    func deleteAccountAndClearLocalData() async -> AccountDeletionResult {
+        let address = currentTLSAddress
+            ?? appGroupsService.getTLSAddress()
+            ?? "unknown"
+        let displayName = username
+
+        let ticket = await LASKOTicketService.submit(
+            name: displayName,
+            email: "",
+            topic: LASKOTicketService.Topic.accountDeletion,
+            message: [
+                "Account deletion request from LASKO iOS",
+                "TLS address: \(address)",
+                "Username: \(displayName)",
+                "Please delete all off-chain LASKO / Halo account and profile data associated with this address.",
+                "Note: Public on-chain Telestai records are immutable and cannot be erased."
+            ].joined(separator: "\n")
+        )
+
+        // No dedicated Halo delete endpoint exists in this client; ticket + local wipe satisfy 5.1.1(v).
+        clearAllLocalLASKOData()
+
+        return AccountDeletionResult(
+            localCleared: true,
+            ticketSubmitted: ticket.ok,
+            ticketReference: ticket.reference,
+            errorMessage: ticket.ok ? nil : ticket.errorMessage
+        )
+    }
+
+    /// Signs out and wipes LASKO local/session state (UserDefaults + App Group auth keys + in-memory).
+    func clearAllLocalLASKOData() {
+        stopAuthPollingWindow()
+
+        posts = []
+        repliesByCode = [:]
+        isLoading = false
+        errorMessage = nil
+        isConnectedToTelestai = false
+        isAuthenticatedWithZeroa = false
+        currentTLSAddress = nil
+
+        let defaults = UserDefaults.standard
+        let keys = [
+            "lasko_username",
+            "lasko_theme",
+            "lasko_push_enabled",
+            "lasko_safe_mode",
+            "lasko_auto_play_media",
+            "lasko_blocked_user_ids",
+            "lasko_hidden_post_ids"
+        ]
+        for key in keys {
+            defaults.removeObject(forKey: key)
+        }
+
+        LASKOModerationStore.shared.clearAll()
+        appGroupsService.clearLASKOSessionData()
+
+        // Reset username without re-persisting the old value mid-clear.
+        username = LASKOService.generateRandomUsername()
+        defaults.removeObject(forKey: "lasko_username")
+
+        print("🧹 LASKO: Cleared all local account/session data")
     }
 }
 

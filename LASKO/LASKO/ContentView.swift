@@ -172,6 +172,12 @@ struct ContentView: View {
                         
                         // Telestai footer - force white text
                         VStack(spacing: 6) {
+                            Text("Zero tolerance for objectionable content or abusive users. Report and block tools are built into every post.")
+                                .font(.system(size: 11, weight: .regular))
+                                .foregroundColor(.white.opacity(0.55))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 8)
+
                             Text("Part of the Telestai Ecosystem")
                                 .font(.system(size: 12, weight: .regular))
                                 .foregroundColor(.white.opacity(0.6)) // Force white with opacity
@@ -210,6 +216,7 @@ struct ContentView: View {
         .onAppear {
             // If Zeroa isn't installed/running and button is tapped, the request will be stored.
             // No auto-connect here to ensure the user sees the prompt.
+            // Screenshot demo stays on welcome until the UI test taps Get Started.
         }
         .onChange(of: laskoService.isAuthenticatedWithZeroa, initial: false) { _, isAuthed in
             if isAuthed {
@@ -219,6 +226,11 @@ struct ContentView: View {
                     showingFeed = true
                 }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .laskoDidDeleteAccount)) { _ in
+            showingFeed = false
+            showingProfile = false
+            authUIState.step = .idle
         }
         .sheet(isPresented: $showApprovalSheet) {
             ZeroaApprovalSheet()
@@ -284,6 +296,8 @@ struct ModernFeatureCard: View {
 // Modern feed view inspired by X, Nostr, and Mastodon
 struct ModernFeedView: View {
     @EnvironmentObject var laskoService: LASKOService
+    @EnvironmentObject private var authUIState: AuthUIState
+    @ObservedObject private var moderation = LASKOModerationStore.shared
     @State private var showingPostComposer = false
     @State private var selectedPost: Post?
     @State private var promotedCommentInComments: Post? = nil
@@ -292,6 +306,11 @@ struct ModernFeedView: View {
     @State private var showSettingsSheet = false
     @State private var showSupportSheet = false
     @State private var showSideMenu = false
+    @State private var toastMessage: String?
+
+    private var visiblePosts: [Post] {
+        moderation.visiblePosts(from: laskoService.posts)
+    }
     
     var body: some View {
         ZStack {
@@ -330,9 +349,17 @@ struct ModernFeedView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 20)
-                .sheet(isPresented: $showFluxDriveSheet) { FluxDriveView() }
-                .sheet(isPresented: $showSubscriptionSheet) { SubscriptionSheetView() }
-                .sheet(isPresented: $showSettingsSheet) { LASKOSettingsView() }
+                .sheet(isPresented: $showFluxDriveSheet) {
+                    if LASKOFeatureFlags.fluxDriveEnabled { FluxDriveView() }
+                }
+                .sheet(isPresented: $showSubscriptionSheet) {
+                    if LASKOFeatureFlags.subscriptionEnabled { SubscriptionSheetView() }
+                }
+                .sheet(isPresented: $showSettingsSheet) {
+                    LASKOSettingsView()
+                        .environmentObject(laskoService)
+                        .environmentObject(authUIState)
+                }
                 .sheet(isPresented: $showSupportSheet) { LASKOSupportView() }
                 
                 // Posts feed
@@ -345,7 +372,7 @@ struct ModernFeedView: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 0) {
-                            ForEach(laskoService.posts) { post in
+                            ForEach(visiblePosts) { post in
                                 ModernPostCard(post: post) {
                                     selectedPost = post
                                 }
@@ -371,7 +398,11 @@ struct ModernFeedView: View {
                         .padding(.bottom, 100) // Extra padding for floating button
                     }
                     .refreshable {
-                        await laskoService.fetchPosts()
+                        if LASKOService.isScreenshotDemoMode {
+                            laskoService.loadMockData()
+                        } else {
+                            await laskoService.fetchPosts()
+                        }
                     }
                     // If unauthenticated, show a small inline banner but still show feed
                     if !laskoService.isAuthenticatedWithZeroa {
@@ -404,9 +435,11 @@ struct ModernFeedView: View {
                 LASKOSideMenuView(close: {
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                 }, openFluxDrive: {
+                    guard LASKOFeatureFlags.fluxDriveEnabled else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                     showFluxDriveSheet = true
                 }, openSubscription: {
+                    guard LASKOFeatureFlags.subscriptionEnabled else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
                     showSubscriptionSheet = true
                 }, openSettings: {
@@ -458,9 +491,33 @@ struct ModernFeedView: View {
         .sheet(isPresented: $showingPostComposer) {
             ModernPostComposerView()
         }
+        .overlay(alignment: .top) {
+            if let toastMessage {
+                Text(toastMessage)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color.black.opacity(0.85))
+                    .cornerRadius(12)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .laskoModerationToast)) { note in
+            guard let message = note.userInfo?["message"] as? String else { return }
+            withAnimation { toastMessage = message }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                withAnimation { toastMessage = nil }
+            }
+        }
         .onAppear {
-            Task {
-                await laskoService.fetchPosts()
+            if LASKOService.isScreenshotDemoMode {
+                laskoService.loadMockData()
+            } else {
+                Task {
+                    await laskoService.fetchPosts()
+                }
             }
         }
     }
@@ -471,13 +528,13 @@ struct ModernPostCard: View {
     let post: Post
     let onTap: () -> Void
     @EnvironmentObject var laskoService: LASKOService
+    @ObservedObject private var moderation = LASKOModerationStore.shared
     @State private var isCommented: Bool = false
     @State private var isAnnounced: Bool = false
     @State private var isLiked: Bool = false
     @State private var likesCount: Int = 0
     @State private var showReplies: Bool = false
     @State private var inlineReplyText: String = ""
-    @State private var selectedPostID: String? = nil
     
     var body: some View {
         Button(action: onTap) {
@@ -610,31 +667,18 @@ struct ModernPostCard: View {
                         
                         Spacer()
 
-                        // Three dots button
-                        Button(action: {
-                            UIPasteboard.general.string = post.id
-                            // Add haptic feedback
-                            let impactFeedback = UIImpactFeedbackGenerator(style: .light)
-                            impactFeedback.impactOccurred()
-                            // Change color to orange for this post
-                            selectedPostID = post.id
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "ellipsis")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(selectedPostID == post.id ? .orange : LASKDesignSystem.Colors.textSecondary)
-                                Text("")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(.clear)
-                            }
-                        }
-                        .buttonStyle(PlainButtonStyle())
+                        // Report / Block menu
+                        ContentModerationMenu(post: post, contentKind: "Post")
+                            .environmentObject(laskoService)
                     }
                 
                 // Inline replies section
                 if showReplies {
                     VStack(alignment: .leading, spacing: 8) {
-                        if let replies = laskoService.repliesByCode[post.id], !replies.isEmpty {
+                        let replies = moderation.visibleReplies(
+                            from: laskoService.repliesByCode[post.id] ?? []
+                        )
+                        if !replies.isEmpty {
                             ForEach(replies) { r in
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
@@ -642,6 +686,8 @@ struct ModernPostCard: View {
                                             .font(.system(size: 12, weight: .semibold))
                                             .foregroundColor(LASKDesignSystem.Colors.text)
                                         Spacer()
+                                        ContentModerationMenu(post: r, contentKind: "Comment")
+                                            .environmentObject(laskoService)
                                         Text(timeAgoString(from: r.timestamp))
                                             .font(.system(size: 11, weight: .regular))
                                             .foregroundColor(LASKDesignSystem.Colors.textSecondary)
@@ -1275,8 +1321,12 @@ struct LASKOSideMenuView: View {
                 Divider().background(LASKDesignSystem.Colors.border)
 
                 Group {
-                    sideRowAsset(title: "FluxDrive Storage", assetName: "FluxIcon", action: openFluxDrive)
-                    sideRow(title: "Subscription", systemImage: "lock.shield", action: openSubscription)
+                    if LASKOFeatureFlags.fluxDriveEnabled {
+                        sideRowAsset(title: "FluxDrive Storage", assetName: "FluxIcon", action: openFluxDrive)
+                    }
+                    if LASKOFeatureFlags.subscriptionEnabled {
+                        sideRow(title: "Subscription", systemImage: "lock.shield", action: openSubscription)
+                    }
                     sideRow(title: "Settings", systemImage: "gearshape.fill", action: openSettings)
                     sideRow(title: "Support & Help", systemImage: "questionmark.circle.fill", action: openSupport)
                     sideRow(title: "Theme: \(themeManager.currentTheme)", systemImage: "paintbrush.fill", action: {
