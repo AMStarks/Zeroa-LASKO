@@ -4,6 +4,7 @@ struct CommentsView: View {
     let postId: String
     let sequentialCode: String?
     @EnvironmentObject var laskoService: LASKOService
+    @ObservedObject private var moderation = LASKOModerationStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var replyText: String = ""
     @State private var isPosting: Bool = false
@@ -26,7 +27,7 @@ struct CommentsView: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     // Original post or promoted comment at the top
-                    if let promoted = promotedComment {
+                    if let promoted = promotedComment, moderation.shouldShow(promoted) {
                         // Show promoted comment as the main post
                         VStack(alignment: .leading, spacing: 12) {
                             // Removed redundant "Back to post" button - navigation bar handles this
@@ -97,29 +98,16 @@ struct CommentsView: View {
 
                                     Spacer()
 
-                                    // Three dots button
-                                    Button(action: {
-                                        UIPasteboard.general.string = promoted.id
-                                        selectedPostID = promoted.id
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                                            if selectedPostID == promoted.id {
-                                                selectedPostID = nil
-                                            }
-                                        }
-                                    }) {
-                                        Image(systemName: "ellipsis")
-                                            .font(.system(size: 12))
-                                            .foregroundColor(selectedPostID == promoted.id ? .orange : LASKDesignSystem.Colors.textSecondary)
-                                            .frame(width: 24, height: 24)
-                                    }
-                                    .buttonStyle(PlainButtonStyle())
+                                    ContentModerationMenu(post: promoted, contentKind: "Comment")
+                                        .environmentObject(laskoService)
                                 }
                             }
                             .padding(16)
                             // Lighter grey for top promoted card to reinforce hierarchy (exactly match post view)
                             .background(Color.white.opacity(0.05))
                         }
-                    } else if let originalPost = laskoService.posts.first(where: { $0.id == postId }) {
+                    } else if let originalPost = laskoService.posts.first(where: { $0.id == postId }),
+                              moderation.shouldShow(originalPost) {
                         OriginalPostCard(post: originalPost)
                             .padding(.vertical, 16)
                     }
@@ -147,7 +135,9 @@ struct CommentsView: View {
                             // Show replies to the promoted comment as top-level comments
                             // Ensure chronological ordering (oldest first like the post view)
                             // Enforce chronological ordering strictly (oldest first)
-                            let promotedReplies = (laskoService.repliesByCode[promoted.id] ?? []).sorted { $0.timestamp < $1.timestamp }
+                            let promotedReplies = moderation.visibleReplies(
+                                from: (laskoService.repliesByCode[promoted.id] ?? []).sorted { $0.timestamp < $1.timestamp }
+                            )
                             
                             if !promotedReplies.isEmpty {
                                 // Add gap between top post and first comment
@@ -184,10 +174,10 @@ struct CommentsView: View {
                         } else {
                             // Show original post's top-level comments
                             // Ensure chronological ordering for top-level replies
-                            let topLevel = replies.filter { reply in
+                            let topLevel = moderation.visibleReplies(from: replies.filter { reply in
                                 let parentCode = reply.parentCode ?? ""
                                 return parentCode.isEmpty || parentCode == code
-                            }.sorted { $0.timestamp < $1.timestamp }
+                            }.sorted { $0.timestamp < $1.timestamp })
                             
                             if !topLevel.isEmpty {
                                 // Add gap between top post and first comment
@@ -347,7 +337,6 @@ struct OriginalPostCard: View {
     @State private var isAnnounced: Bool = false
     @State private var likesCount: Int = 0
     @State private var broadcastCount: Int = 0
-    @State private var selectedPostID: String? = nil
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -422,23 +411,8 @@ struct OriginalPostCard: View {
                 
                 Spacer()
                 
-                // Three dots button
-                Button(action: {
-                    UIPasteboard.general.string = post.id
-                    selectedPostID = post.id
-                    // Reset selection after 2 seconds
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                        if selectedPostID == post.id {
-                            selectedPostID = nil
-                        }
-                    }
-                }) {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 14))
-                        .foregroundColor(selectedPostID == post.id ? .orange : LASKDesignSystem.Colors.textSecondary)
-                        .frame(width: 24, height: 24)
-                }
-                .buttonStyle(PlainButtonStyle())
+                ContentModerationMenu(post: post, contentKind: "Post")
+                    .environmentObject(laskoService)
             }
         }
         .padding(16)
@@ -588,23 +562,8 @@ struct CommentRow: View {
                         
                         Spacer()
                         
-                        // Three dots button
-                        Button(action: {
-                            UIPasteboard.general.string = comment.id
-                            selectedPostID = comment.id
-                            // Reset selection after 2 seconds
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                                if selectedPostID == comment.id {
-                                    selectedPostID = nil
-                                }
-                            }
-                        }) {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 12))
-                                .foregroundColor(selectedPostID == comment.id ? .orange : LASKDesignSystem.Colors.textSecondary)
-                                .frame(width: 24, height: 24)
-                        }
-                        .buttonStyle(PlainButtonStyle())
+                        ContentModerationMenu(post: comment, contentKind: "Comment")
+                            .environmentObject(laskoService)
                     }
                 }
             }

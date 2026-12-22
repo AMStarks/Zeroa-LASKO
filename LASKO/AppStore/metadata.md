@@ -3,7 +3,7 @@
 Apple ID: `6845801142`  
 Bundle ID: `com.tls.LASKO`  
 SKU: `LASKO-001`  
-Version: `1.0` (build `2`)  
+Version: `1.0` (build `3`)  
 Team: MEOW MINING PTY LTD (`6G7Y6HSS5H`)
 
 Drafted from `LASKO/README.md`, integration notes, and the shipping SwiftUI code. Do not paste marketing claims the binary does not support.
@@ -29,6 +29,8 @@ What you can do
 • Browse a feed of posts from the LASKO / Halo network  
 • Open comments on a post  
 • Compose posts and replies after connecting Zeroa  
+• Report posts/comments and block abusive users  
+• Delete your LASKO account / local data from Settings  
 • Manage a display username and profile surface in-app  
 • Switch light/dark theme and reach support contact details  
 
@@ -80,24 +82,27 @@ MISSING (suggest: `© {year} MEOW MINING PTY LTD` — confirm legal name/year).
 | **User-Generated Content** | **Yes** (posts & comments) |
 | Messaging / Chat | Yes (public posts/comments; not private IMs in this build) |
 
-Suggested age band: **12+** (UGC social networking). Report/block is not in 1.0 (owner decision); Support email is available.
+Suggested age band: **12+** (UGC social networking). Report/Block and in-app Account Deletion are available in 1.0 (3).
 
 ---
 
 ## App Privacy (nutrition label) — based on code
 
-External host used by LASKO:
+External hosts used by LASKO:
 - `https://halo.telestai.io/api` — feed, posts, comments, Halo JWT auth
+- `https://www.telestai.io/api/ticket` (and `/lasko/api/ticket` if routed) — report / account-deletion tickets
 
 On-device / App Group:
 - Display username (`UserDefaults`)
 - Auth request/response, TLS address, Halo token, compressed pubkey via App Group `group.com.tls.zeroa-lasko` (shared with Zeroa)
+- Blocked user IDs and hidden post IDs (`UserDefaults`)
 - Optional image attach via `PHPicker` (user-selected photos only)
 
 | Data type | Collect? | Linked to identity? | Tracking? | Purpose |
 |-----------|----------|---------------------|-----------|---------|
 | User ID / wallet address (TLS) | Yes (from Zeroa; sent as `X-TLS-Address` / post author) | Yes | No | App functionality |
 | User content (posts, comments, optional images) | Yes (sent to Halo API when posting) | Yes | No | App functionality |
+| Support / report tickets | Yes (when user submits report or deletes account) | Yes | No | App functionality / safety |
 | Device ID | No | — | — | — |
 | Contact info | No automatic collection; support email is user-initiated only | — | — | — |
 | Location | No | — | — | — |
@@ -115,31 +120,48 @@ Private keys / recovery phrases: **not handled by LASKO**; they remain in Zeroa.
 ## App Review notes (ready to paste)
 
 ```
-LASKO 1.0 (2) — App Review notes
+LASKO 1.0 (3) — App Review notes
 
-SIGN-IN (required)
+SIGN-IN (required — Zeroa wallet auth, not email/password)
 LASKO has no email/password login and stores no passwords. Identity comes from the companion wallet app Zeroa (App Store Apple ID 6799855792), free to download.
 
 Steps for the reviewer:
 1. Install Zeroa from the App Store (search “Zeroa” or use Apple ID 6799855792).
 2. Open Zeroa and create a new wallet, or open an existing one. No cryptocurrency funds are needed to review LASKO.
 3. Open LASKO and tap “Log in via Zeroa” (or Get Started after connecting).
-4. LASKO hands off to Zeroa via the zeroa:// URL scheme and an App Group auth request.
+4. LASKO hands off to Zeroa via the zeroa:// URL scheme and an App Group auth request (group.com.tls.zeroa-lasko).
 5. In Zeroa, approve the LASKO access request.
-6. Control returns to LASKO via lasko://auth/callback (and/or App Group). LASKO then shows Connected to Zeroa.
+6. Control returns to LASKO via lasko://auth/callback (and/or App Group). LASKO then shows Connected to Zeroa / the feed.
+
+REPORT & BLOCK (Guideline 1.2 — User-Generated Content)
+• On any post or comment, tap the “…” (ellipsis) menu.
+• Choose “Report Post/Comment” → pick a reason (Spam, Harassment or Abuse, Hate Speech, Inappropriate Content, Other), optionally add details, submit. The content is hidden locally immediately; a ticket is sent to Telestai support.
+• Choose “Block User” → confirm. That user’s posts and comments are filtered from the feed and threads. Blocks persist on-device.
+• Settings (side menu ☰ → Settings) → Blocked Users: view and unblock.
+• Welcome screen and Settings → Community Guidelines state zero tolerance for objectionable content and abusive users.
+
+ACCOUNT DELETION (Guideline 5.1.1(v))
+• Side menu ☰ → Settings → Delete Account (Account / danger section).
+• Confirmation explains: local LASKO data (session, cache, blocks/reports, preferences) is wiped and you are signed out; an off-chain deletion request is submitted for the connected TLS address; public on-chain Telestai records are immutable and cannot be erased.
+• After confirm, LASKO returns to the signed-out Welcome screen.
 
 WHAT TO TEST AFTER SIGN-IN
 • Browse the chronological feed (Halo network).
 • Open a post and view comments.
 • Compose a new post with the pencil button.
 • Comment on a post.
+• Report and/or block from a post’s “…” menu; confirm the content disappears.
+• Settings → Blocked Users → Unblock.
+• Settings → Delete Account (optional; will sign you out).
 • Open the side menu (☰): Settings, Support & Help, Theme.
 • Profile via the person icon.
 
 NOTES
 • LASKO itself stores no passwords and does not hold recovery phrases; those stay in Zeroa.
 • Network access to https://halo.telestai.io/api is required for the live feed and posting.
+• Report / deletion tickets use https://www.telestai.io (ticket API).
 • Contact: support@telestai.org (shown under Support & Help).
+• Subscription and FluxDrive remain hidden in this build.
 ```
 
 ---

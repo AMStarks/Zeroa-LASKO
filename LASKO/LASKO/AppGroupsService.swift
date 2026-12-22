@@ -225,6 +225,27 @@ class AppGroupsService {
         clearAuthResponse()
         print("🧹 LASKO: Cleared all App Groups data")
     }
+
+    /// Clears LASKO session material from the shared App Group without wiping Zeroa wallet keys.
+    func clearLASKOSessionData() {
+        guard let defaults = sharedDefaults else {
+            clearAll()
+            return
+        }
+        let keys = [
+            "lasko_auth_request",
+            "lasko_auth_request_nonce",
+            "lasko_auth_request_timestamp",
+            "lasko_auth_response",
+            "halo_token_refresh_request",
+            "halo_token_for_address"
+        ]
+        for key in keys {
+            defaults.removeObject(forKey: key)
+        }
+        defaults.synchronize()
+        print("🧹 LASKO: Cleared LASKO session keys from App Groups")
+    }
     
     // MARK: - File-Based Communication
     
