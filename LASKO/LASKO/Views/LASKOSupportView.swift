@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LASKOSupportView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var showGuidelines = false
 
     var body: some View {
         NavigationView {
@@ -28,9 +29,26 @@ struct LASKOSupportView: View {
                     .padding(.top, 8)
 
                     VStack(alignment: .leading, spacing: 12) {
-                        supportRow(icon: "questionmark.circle", title: "FAQ", subtitle: "Common questions and answers")
-                        supportRow(icon: "envelope.fill", title: "Contact Support", subtitle: "Email support@telestai.org")
-                        supportRow(icon: "link", title: "Status Page", subtitle: "Network and service status")
+                        Button {
+                            showGuidelines = true
+                        } label: {
+                            supportRow(icon: "shield.checkered", title: "Community Guidelines", subtitle: "Zero tolerance for objectionable content")
+                        }
+                        .buttonStyle(PlainButtonStyle())
+
+                        if let mailURL = URL(string: "mailto:support@telestai.org") {
+                            Link(destination: mailURL) {
+                                supportRow(icon: "envelope.fill", title: "Contact Support", subtitle: "Email support@telestai.org")
+                            }
+                        } else {
+                            supportRow(icon: "envelope.fill", title: "Contact Support", subtitle: "Email support@telestai.org")
+                        }
+
+                        if let statusURL = URL(string: "https://www.telestai.io") {
+                            Link(destination: statusURL) {
+                                supportRow(icon: "link", title: "Telestai Status", subtitle: "Network and product updates")
+                            }
+                        }
                     }
                     .padding(.horizontal, 20)
 
@@ -38,6 +56,9 @@ struct LASKOSupportView: View {
                 }
             }
             .navigationBarHidden(true)
+            .sheet(isPresented: $showGuidelines) {
+                CommunityGuidelinesView()
+            }
         }
     }
 
@@ -57,6 +78,10 @@ struct LASKOSupportView: View {
             }
 
             Spacer()
+
+            Image(systemName: "chevron.right")
+                .foregroundColor(.white.opacity(0.35))
+                .font(.system(size: 12, weight: .semibold))
         }
         .padding(16)
         .background(Color.white.opacity(0.06))
@@ -67,4 +92,3 @@ struct LASKOSupportView: View {
         .cornerRadius(14)
     }
 }
-
