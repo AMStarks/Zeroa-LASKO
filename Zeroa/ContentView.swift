@@ -3191,10 +3191,14 @@ struct MenuTabView: View {
                     .padding(.horizontal, 16)
 
                     LookCard {
-                        RowButton(title: "Delete Account", icon: "trash", destructive: true) {
+                        RowButton(
+                            title: "Delete Account",
+                            icon: "trash",
+                            destructive: true,
+                            accessibilityId: "menu.deleteAccountShortcut"
+                        ) {
                             showDeleteAccount = true
                         }
-                        .accessibilityIdentifier("menu.deleteAccountShortcut")
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
@@ -3915,10 +3919,14 @@ struct SettingsView: View {
                     }
 
                     settingsSection("Account") {
-                        RowButton(title: "Delete Account", icon: "trash", destructive: true) {
+                        RowButton(
+                            title: "Delete Account",
+                            icon: "trash",
+                            destructive: true,
+                            accessibilityId: "settings.deleteAccount"
+                        ) {
                             showDeleteAccount = true
                         }
-                        .accessibilityIdentifier("settings.deleteAccount")
                     }
 
                     settingsSection(LocalizedString.localized("preferences")) {

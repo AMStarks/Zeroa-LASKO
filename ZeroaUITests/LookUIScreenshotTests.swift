@@ -68,31 +68,33 @@ final class LookUIScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Menu"].waitForExistence(timeout: 5) || app.buttons["bottomNav.menu"].exists)
         saveScreenshot(named: "06-menu", in: app)
 
-        // Settings
+        // Settings (pushed from Menu)
         let settings = app.staticTexts["Settings"]
         if settings.waitForExistence(timeout: 4) {
             settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if app.staticTexts["Settings"].waitForExistence(timeout: 4)
-                || app.buttons["settings.deleteAccount"].waitForExistence(timeout: 4) {
-                saveScreenshot(named: "07-settings", in: app)
-            }
-
-            let deleteRow = app.buttons["settings.deleteAccount"]
-            if deleteRow.waitForExistence(timeout: 4) {
-                deleteRow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                if app.staticTexts["Delete Account"].waitForExistence(timeout: 5) {
-                    saveScreenshot(named: "08-delete-account", in: app)
-                    if app.buttons["Cancel"].waitForExistence(timeout: 2) {
-                        app.buttons["Cancel"].tap()
-                    } else {
-                        app.swipeDown()
-                    }
-                }
-            }
-            // Back from settings if still there
+            _ = app.buttons["settings.deleteAccount"].waitForExistence(timeout: 5)
+                || app.staticTexts["ACCOUNT"].waitForExistence(timeout: 3)
+            saveScreenshot(named: "07-settings", in: app)
             if app.buttons["Back"].waitForExistence(timeout: 2) {
                 app.buttons["Back"].tap()
             }
+        }
+
+        // Delete Account — open from Menu shortcut (sheet), more reliable than Settings push + sheet
+        tapTab(named: "Menu", in: app)
+        let menuDelete = app.buttons["menu.deleteAccountShortcut"]
+        if menuDelete.waitForExistence(timeout: 5) {
+            menuDelete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else if app.staticTexts["Delete Account"].waitForExistence(timeout: 3) {
+            app.staticTexts["Delete Account"].firstMatch.tap()
+        }
+        _ = app.staticTexts["Recovery phrase"].waitForExistence(timeout: 8)
+            || app.buttons["settings.deleteAccount.confirm"].waitForExistence(timeout: 3)
+        saveScreenshot(named: "08-delete-account", in: app)
+        if app.buttons["Cancel"].waitForExistence(timeout: 2) {
+            app.buttons["Cancel"].tap()
+        } else {
+            app.swipeDown()
         }
 
         // Logout to welcome for welcome screenshot

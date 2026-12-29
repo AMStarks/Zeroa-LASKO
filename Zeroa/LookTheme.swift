@@ -187,6 +187,7 @@ struct RowButton: View {
     var icon: String? = nil
     var value: String? = nil
     var destructive: Bool = false
+    var accessibilityId: String? = nil
     var action: () -> Void
 
     var body: some View {
@@ -213,8 +214,10 @@ struct RowButton: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(accessibilityId ?? title)
     }
 }
 
