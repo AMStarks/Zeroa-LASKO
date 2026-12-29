@@ -80,13 +80,15 @@ run_on() {
   return 0
 }
 
-# Prefer Pro Max (6.9") and Pro (6.3"); fall back to whatever iPhone exists.
-UDID_69=$(udid_for 'iPhone 16 Pro Max' || true)
+# Prefer dedicated Zeroa Look sims, then Pro Max (6.9") / Pro (6.3").
+UDID_69=$(udid_for 'Zeroa Look 6\.9' || true)
+[[ -z "${UDID_69:-}" ]] && UDID_69=$(udid_for 'iPhone 16 Pro Max' || true)
 [[ -z "${UDID_69:-}" ]] && UDID_69=$(udid_for 'iPhone 17 Pro Max' || true)
 [[ -z "${UDID_69:-}" ]] && UDID_69=$(udid_for 'iPhone.*Pro Max' || true)
-[[ -z "${UDID_69:-}" ]] && UDID_69=$(ensure_device "Zeroa Look iPhone 6.9" "com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max")
+[[ -z "${UDID_69:-}" ]] && UDID_69=$(ensure_device "Zeroa Look 6.9" "com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max")
 
-UDID_63=$(udid_for 'iPhone 16 Pro \(' || true)
+UDID_63=$(udid_for 'Zeroa Look 6\.3' || true)
+[[ -z "${UDID_63:-}" ]] && UDID_63=$(udid_for 'iPhone 16 Pro \(' || true)
 [[ -z "${UDID_63:-}" ]] && UDID_63=$(udid_for 'iPhone 17 Pro \(' || true)
 [[ -z "${UDID_63:-}" ]] && UDID_63=$(udid_for 'Zeroa iPhone' || true)
 [[ -z "${UDID_63:-}" ]] && UDID_63=$(udid_for 'iPhone' || true)

@@ -56,10 +56,13 @@ final class LookUIScreenshotTests: XCTestCase {
             dismissSheet(in: app)
         }
 
-        // Profile tab
+        // Profile tab — scroll to bottom so Delete Account / Log Out clear the floating bar
         tapTab(named: "Profile", in: app)
         if app.staticTexts["Digital Fingerprint"].waitForExistence(timeout: 5)
             || app.staticTexts["Active"].waitForExistence(timeout: 3) {
+            scrollToBottom(in: app)
+            _ = app.staticTexts["Log Out"].waitForExistence(timeout: 2)
+                || app.buttons["Log Out"].waitForExistence(timeout: 1)
             saveScreenshot(named: "05-profile", in: app)
         }
 
@@ -180,6 +183,17 @@ final class LookUIScreenshotTests: XCTestCase {
             app.swipeDown()
         }
         _ = waitForWallet(in: app)
+    }
+
+    /// Swipe up a few times so the last Profile/Menu rows clear the floating tab bar.
+    private func scrollToBottom(in app: XCUIApplication) {
+        let frame = app.frame
+        guard frame.height > 0 else { return }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.28))
+        for _ in 0..<3 {
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
     }
 
     private func saveScreenshot(named name: String, in app: XCUIApplication) {

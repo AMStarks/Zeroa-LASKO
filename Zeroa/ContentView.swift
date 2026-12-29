@@ -2002,30 +2002,26 @@ struct HomeView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Look.canvas.ignoresSafeArea()
-
-            Group {
-                switch selectedTab {
-                case 0:
-                    ProfileView(path: $path, embeddedInTabs: true)
-                case 1:
-                    if ZeroaFeatureFlags.switchboardEnabled {
-                        HybridMessagingView()
-                    } else {
-                        BoardComingSoonView()
-                    }
-                case 3:
-                    MenuTabView(path: $path, showLogoutAlert: $showLogoutAlert)
-                default:
-                    walletTabContent
+        Group {
+            switch selectedTab {
+            case 0:
+                ProfileView(path: $path, embeddedInTabs: true)
+            case 1:
+                if ZeroaFeatureFlags.switchboardEnabled {
+                    HybridMessagingView()
+                } else {
+                    BoardComingSoonView()
                 }
+            case 3:
+                MenuTabView(path: $path, showLogoutAlert: $showLogoutAlert)
+            default:
+                walletTabContent
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-                Color.clear.frame(height: Look.tabBarClearance)
-            }
-
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Look.canvas.ignoresSafeArea())
+        // Host the bar in safeAreaInset so every tab's ScrollView gets real bottom inset.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             FloatingTabBar(selectedTab: $selectedTab)
         }
         .alert("Success", isPresented: $showAlert) {
@@ -2190,7 +2186,7 @@ struct HomeView: View {
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.bottom, 24)
+                .padding(.bottom, Look.tabBarClearance)
             }
         }
         .background(Look.canvas.ignoresSafeArea())
@@ -3208,6 +3204,7 @@ struct MenuTabView: View {
                         .foregroundColor(Look.secondary)
                         .padding(.horizontal, 24)
                         .padding(.top, 4)
+                        .padding(.bottom, Look.tabBarClearance)
                 }
                 .padding(.top, 8)
             }
@@ -3437,7 +3434,7 @@ struct ProfileView: View {
                     Button("Log Out") { showLogoutConfirm = true }
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(Look.down)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, embeddedInTabs ? Look.tabBarClearance : 24)
                 }
             }
         }

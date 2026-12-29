@@ -16,8 +16,9 @@ enum Look {
     static let radius: CGFloat = 20
     static let cardRadius: CGFloat = 18
     static let bubbleRadius: CGFloat = 18
-    /// Clearance for the floating tab bar.
-    static let tabBarClearance: CGFloat = 76
+    /// Breathing room below the last scroll row once `FloatingTabBar` is hosted in
+    /// `.safeAreaInset` (that inset already reserves the bar’s measured height).
+    static let tabBarClearance: CGFloat = 28
 }
 
 struct FillButton: View {
@@ -293,6 +294,7 @@ struct BoardComingSoonView: View {
                 .padding(.horizontal, 40)
                 .padding(.top, 8)
             Spacer()
+                .frame(minHeight: Look.tabBarClearance)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Look.canvas.ignoresSafeArea())
