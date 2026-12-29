@@ -49,33 +49,33 @@ struct DesignSystem {
         static var primary: Color {
             switch ThemeManager.shared.currentTheme {
             case "Light":
-                return Color(hex: "#4f225b")
+                return Look.purple
             case "Dark":
                 return Color(hex: "#2d1b3d")
             default: // System
-                return Color(hex: "#4f225b")
+                return Look.purple
             }
         }
         
         static var secondary: Color {
             switch ThemeManager.shared.currentTheme {
             case "Light":
-                return Color(hex: "#b37fc6")
+                return Look.lilac
             case "Dark":
                 return Color(hex: "#8a5a9a")
             default: // System
-                return Color(hex: "#b37fc6")
+                return Look.lilac
             }
         }
         
         static var accent: Color {
             switch ThemeManager.shared.currentTheme {
             case "Light":
-                return Color(hex: "#803a99")
+                return Look.purple
             case "Dark":
                 return Color(hex: "#6b2d7a")
             default: // System
-                return Color(hex: "#803a99")
+                return Look.purple
             }
         }
         
@@ -93,22 +93,22 @@ struct DesignSystem {
         static var background: Color {
             switch ThemeManager.shared.currentTheme {
             case "Light":
-                return Color(hex: "#f8f9fa")
+                return Look.canvas
             case "Dark":
                 return Color(hex: "#1a1a1a")
             default: // System
-                return Color(hex: "#4f225b")
+                return Look.canvas
             }
         }
         
         static var surface: Color {
             switch ThemeManager.shared.currentTheme {
             case "Light":
-                return Color.white
+                return Look.wash
             case "Dark":
                 return Color(hex: "#2d2d2d")
             default: // System
-                return Color(hex: "#6a2d7a").opacity(0.8)
+                return Look.wash
             }
         }
         
@@ -253,24 +253,8 @@ struct PrimaryButton: View {
     }
     
     var body: some View {
-        Button(action: action) {
-            HStack {
-                if isLoading {
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                        .scaleEffect(0.8)
-                }
-                Text(title)
-                    .font(DesignSystem.Typography.headline)
-                    .foregroundColor(.white)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 50)
-            .background(DesignSystem.Colors.secondary)
-            .clipShape(RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.extraLarge))
-        }
-        .disabled(isLoading)
-        .padding(.horizontal, DesignSystem.Spacing.md)
+        FillButton(title: title, enabled: !isLoading, isLoading: isLoading, action: action)
+            .padding(.horizontal, DesignSystem.Spacing.md)
     }
 }
 
@@ -279,16 +263,8 @@ struct SecondaryButton: View {
     let action: () -> Void
     
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(DesignSystem.Typography.headline)
-                .foregroundColor(DesignSystem.Colors.accent)
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background(DesignSystem.Colors.light)
-                .clipShape(RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.extraLarge))
-        }
-        .padding(.horizontal, DesignSystem.Spacing.md)
+        OutlineButton(title: title, action: action)
+            .padding(.horizontal, DesignSystem.Spacing.md)
     }
 }
 
@@ -335,18 +311,9 @@ struct CardView<Content: View>: View {
     var body: some View {
         content
             .padding(DesignSystem.Spacing.md)
-            .background(DesignSystem.Colors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.large))
-            .overlay(
-                RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.large)
-                    .stroke(DesignSystem.Colors.light.opacity(0.3), lineWidth: 0.5)
-            )
-            // Multiple shadow layers for proper elevation effect
-            .shadow(color: DesignSystem.Shadows.cardElevation, radius: 1, x: 0, y: 1)
-            .shadow(color: DesignSystem.Shadows.cardElevation.opacity(0.5), radius: 3, x: 0, y: 2)
-            .shadow(color: DesignSystem.Shadows.cardElevation.opacity(0.3), radius: 6, x: 0, y: 4)
-            // Accentuated shadow on bottom and right for enhanced depth
-            .shadow(color: DesignSystem.Shadows.cardElevation.opacity(0.8), radius: 2, x: 1, y: 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Look.wash)
+            .clipShape(RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous))
     }
 }
 
@@ -405,38 +372,30 @@ struct Animations {
 extension View {
     func primaryButtonStyle() -> some View {
         self
-            .font(DesignSystem.Typography.headline)
+            .font(.system(size: 16, weight: .semibold))
             .foregroundColor(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(DesignSystem.Colors.secondary)
-            .clipShape(RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.extraLarge))
+            .background(Look.purple)
+            .clipShape(Capsule())
     }
     
     func secondaryButtonStyle() -> some View {
         self
-            .font(DesignSystem.Typography.headline)
-            .foregroundColor(DesignSystem.Colors.accent)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundColor(Look.purple)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(DesignSystem.Colors.light)
-            .clipShape(RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.extraLarge))
+            .background(Look.canvas)
+            .overlay(Capsule().stroke(Look.purple, lineWidth: 1.5))
+            .clipShape(Capsule())
     }
     
     func cardStyle() -> some View {
         self
             .padding(DesignSystem.Spacing.md)
-            .background(DesignSystem.Colors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.large))
-            .overlay(
-                RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.large)
-                    .stroke(DesignSystem.Colors.light.opacity(0.3), lineWidth: 0.5)
-            )
-            // Multiple shadow layers for proper elevation effect
-            .shadow(color: DesignSystem.Shadows.cardElevation, radius: 1, x: 0, y: 1)
-            .shadow(color: DesignSystem.Shadows.cardElevation.opacity(0.5), radius: 3, x: 0, y: 2)
-            .shadow(color: DesignSystem.Shadows.cardElevation.opacity(0.3), radius: 6, x: 0, y: 4)
-            // Accentuated shadow on bottom and right for enhanced depth
-            .shadow(color: DesignSystem.Shadows.cardElevation.opacity(0.8), radius: 2, x: 1, y: 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Look.wash)
+            .clipShape(RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous))
     }
 } 

@@ -47,15 +47,15 @@ struct TransactionHistoryView: View {
                 }
                 .padding(.top, DesignSystem.Spacing.lg)
                 
-                // Coin Selection
+                // Coin Selection (Telestai-only in 1.1.2 — picker hidden when a single coin ships)
                 VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
-                    Text("Select Coin")
+                    Text(availableCoins.count > 1 ? "Select Coin" : "Coin")
                         .font(DesignSystem.Typography.bodyMedium)
                         .fontWeight(.semibold)
                         .foregroundColor(DesignSystem.Colors.text)
                     
                     Button(action: {
-                        showCoinPicker = true
+                        if availableCoins.count > 1 { showCoinPicker = true }
                     }) {
                         HStack {
                             if let selectedCoin = selectedCoin {
@@ -89,19 +89,24 @@ struct TransactionHistoryView: View {
                             
                             Spacer()
                             
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(DesignSystem.Colors.textSecondary)
+                            if availableCoins.count > 1 {
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(DesignSystem.Colors.textSecondary)
+                            }
                         }
                         .padding(DesignSystem.Spacing.md)
-                        .background(DesignSystem.Colors.surface)
-                        .cornerRadius(DesignSystem.CornerRadius.medium)
+                        .background(Look.wash)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.medium)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .stroke(DesignSystem.Colors.border, lineWidth: 1)
                         )
                     }
+                    .buttonStyle(.plain)
+                    .disabled(availableCoins.count <= 1)
                 }
+                .padding(.horizontal, DesignSystem.Spacing.lg)
                 
                 // Filter and Search
                 HStack(spacing: DesignSystem.Spacing.md) {
@@ -259,7 +264,12 @@ struct TransactionHistoryView: View {
     
     // MARK: - Helper Methods
     private func loadAvailableCoins() {
-        availableCoins = CoinType.allCases
+        availableCoins = CoinType.shippedCases
+        if let selected = selectedCoin, !ZeroaFeatureFlags.isCoinTypeEnabled(selected) {
+            selectedCoin = .telestai
+        } else if selectedCoin == nil {
+            selectedCoin = .telestai
+        }
     }
     
     private func loadTransactions() {

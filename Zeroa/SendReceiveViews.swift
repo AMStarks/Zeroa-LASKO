@@ -57,7 +57,7 @@ struct SendTransactionView: View {
                                 .fontWeight(.bold)
                                 .foregroundColor(DesignSystem.Colors.text)
                             
-                            Text("Send cryptocurrency to another address")
+                            Text("Send Telestai (TLS) to another address")
                                 .font(DesignSystem.Typography.bodyMedium)
                                 .foregroundColor(DesignSystem.Colors.textSecondary)
                                 .multilineTextAlignment(.center)
@@ -65,15 +65,15 @@ struct SendTransactionView: View {
                         .padding(.top, DesignSystem.Spacing.xl)
                         .padding(.bottom, DesignSystem.Spacing.lg)
                     
-                    // Coin Selection
+                    // Coin Selection (picker only when more than one shipped coin)
                     VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
-                        Text("Select Coin")
+                        Text(availableCoins.count > 1 ? "Select Coin" : "Coin")
                             .font(DesignSystem.Typography.bodyMedium)
                             .fontWeight(.semibold)
                             .foregroundColor(DesignSystem.Colors.text)
                         
                         Button(action: {
-                            showCoinPicker = true
+                            if availableCoins.count > 1 { showCoinPicker = true }
                         }) {
                             HStack {
                                 Image(transactionData.coinType.icon)
@@ -94,19 +94,18 @@ struct SendTransactionView: View {
                                 
                                 Spacer()
                                 
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(DesignSystem.Colors.textSecondary)
+                                if availableCoins.count > 1 {
+                                    Image(systemName: "chevron.down")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DesignSystem.Colors.textSecondary)
+                                }
                             }
                             .padding(DesignSystem.Spacing.md)
-                            .background(DesignSystem.Colors.surface)
-                            .cornerRadius(DesignSystem.CornerRadius.medium)
-                            .shadow(color: DesignSystem.Shadows.small, radius: 4, x: 0, y: 2)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.medium)
-                                    .stroke(DesignSystem.Colors.border, lineWidth: 1)
-                            )
+                            .background(Look.wash)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
+                        .buttonStyle(.plain)
+                        .disabled(availableCoins.count <= 1)
                     }
                     .padding(.horizontal, DesignSystem.Spacing.lg)
                     
@@ -263,7 +262,7 @@ struct SendTransactionView: View {
                             .padding(.horizontal, DesignSystem.Spacing.lg)
                     }
                     
-                    // Send Button at Bottom
+                    // Send Button at Bottom (1.1.1 behaviour: no broadcast)
                     Button(action: {
                         transactionData.successMessage = ""
                         transactionData.errorMessage = "Nothing was sent. Zeroa does not broadcast transactions in this version."
@@ -272,14 +271,13 @@ struct SendTransactionView: View {
                             Image(systemName: "arrow.up")
                                 .font(.system(size: 16, weight: .semibold))
                             Text("Send")
-                                .font(DesignSystem.Typography.bodyMedium)
-                                .fontWeight(.semibold)
+                                .font(.system(size: 16, weight: .semibold))
                         }
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, DesignSystem.Spacing.md)
-                        .background(DesignSystem.Colors.secondary)
-                        .cornerRadius(DesignSystem.CornerRadius.medium)
+                        .frame(height: 50)
+                        .background(isFormValid() && !isLoading ? Look.purple : Look.purple.opacity(0.35))
+                        .clipShape(Capsule())
                     }
                     .disabled(!isFormValid() || isLoading)
                     .padding(.horizontal, DesignSystem.Spacing.lg)
@@ -320,7 +318,10 @@ struct SendTransactionView: View {
     
     // MARK: - Helper Methods
     private func loadAvailableCoins() {
-        availableCoins = CoinType.allCases
+        availableCoins = CoinType.shippedCases
+        if !ZeroaFeatureFlags.isCoinTypeEnabled(transactionData.coinType) {
+            transactionData.coinType = .telestai
+        }
     }
     
     private func loadSettings() {
@@ -582,22 +583,22 @@ struct ReceiveTransactionView: View {
                                 .fontWeight(.bold)
                                 .foregroundColor(DesignSystem.Colors.text)
                             
-                            Text("Receive cryptocurrency from another address")
+                            Text("Receive Telestai (TLS) from another address")
                                 .font(DesignSystem.Typography.bodyMedium)
                                 .foregroundColor(DesignSystem.Colors.textSecondary)
                                 .multilineTextAlignment(.center)
                         }
                         .padding(.top, DesignSystem.Spacing.xl)
                     
-                    // Coin Selection
+                    // Coin Selection (picker only when more than one shipped coin)
                     VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
-                        Text("Select Coin")
+                        Text(availableCoins.count > 1 ? "Select Coin" : "Coin")
                             .font(DesignSystem.Typography.bodyMedium)
                             .fontWeight(.semibold)
                             .foregroundColor(DesignSystem.Colors.text)
                         
                         Button(action: {
-                            showCoinPicker = true
+                            if availableCoins.count > 1 { showCoinPicker = true }
                         }) {
                             HStack {
                                 Image(receiveData.coinType.icon)
@@ -618,19 +619,18 @@ struct ReceiveTransactionView: View {
                                 
                                 Spacer()
                                 
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(DesignSystem.Colors.textSecondary)
+                                if availableCoins.count > 1 {
+                                    Image(systemName: "chevron.down")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DesignSystem.Colors.textSecondary)
+                                }
                             }
                             .padding(DesignSystem.Spacing.md)
-                            .background(DesignSystem.Colors.surface)
-                            .cornerRadius(DesignSystem.CornerRadius.medium)
-                            .shadow(color: DesignSystem.Shadows.small, radius: 4, x: 0, y: 2)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.medium)
-                                    .stroke(DesignSystem.Colors.border, lineWidth: 1)
-                            )
+                            .background(Look.wash)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
+                        .buttonStyle(.plain)
+                        .disabled(availableCoins.count <= 1)
                     }
                     .padding(.horizontal, DesignSystem.Spacing.lg)
                     
@@ -705,14 +705,13 @@ struct ReceiveTransactionView: View {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 16, weight: .semibold))
                             Text("Share Address")
-                                .font(DesignSystem.Typography.bodyMedium)
-                                .fontWeight(.semibold)
+                                .font(.system(size: 16, weight: .semibold))
                         }
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, DesignSystem.Spacing.md)
-                        .background(DesignSystem.Colors.secondary)
-                        .cornerRadius(DesignSystem.CornerRadius.medium)
+                        .frame(height: 50)
+                        .background(Look.purple)
+                        .clipShape(Capsule())
                     }
                     .padding(.horizontal, DesignSystem.Spacing.lg)
                     .padding(.bottom, DesignSystem.Spacing.md)
@@ -744,7 +743,10 @@ struct ReceiveTransactionView: View {
     }
     
     private func loadAvailableCoins() {
-        availableCoins = CoinType.allCases
+        availableCoins = CoinType.shippedCases
+        if !ZeroaFeatureFlags.isCoinTypeEnabled(receiveData.coinType) {
+            receiveData.coinType = .telestai
+        }
     }
     
     private func generateReceiveAddress() {

@@ -19,8 +19,9 @@ struct ZeroaApp: App {
                 }
                 .onAppear {
                     Task { await HaloService.shared.ensureToken() }
-                    // Seed Flux address if not present (from user-provided address)
-                    if AppGroupsService.shared.getFluxAddress() == nil {
+                    // Flux address seeding skipped while Flux is gated off (ZeroaFeatureFlags).
+                    if ZeroaFeatureFlags.isCoinTypeEnabled(.flux),
+                       AppGroupsService.shared.getFluxAddress() == nil {
                         AppGroupsService.shared.storeFluxAddress("t1fBrjkEro8DUfQ3c7nPuF96qmz3C3MVDNL")
                     }
                     // Seed TLS address into App Groups if present but missing

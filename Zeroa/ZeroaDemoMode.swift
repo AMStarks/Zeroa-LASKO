@@ -3,6 +3,10 @@ import Foundation
 enum ZeroaDemoMode {
     static var isEnabled: Bool {
         let args = ProcessInfo.processInfo.arguments
+        // Welcome-only screenshot runs must stay on the landing screen.
+        if args.contains("-UI_TEST_WELCOME_ONLY") || args.contains("-RESET_FOR_SCREENSHOTS") {
+            return false
+        }
         if args.contains("-UI_TEST_SCREENSHOTS") || args.contains("-DEMO_MODE") {
             return true
         }

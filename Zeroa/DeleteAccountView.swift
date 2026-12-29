@@ -64,16 +64,15 @@ struct DeleteAccountView: View {
 
                         Button(action: { confirmDelete = true }) {
                             HStack {
-                                if isDeleting { ProgressView() }
+                                if isDeleting { ProgressView().tint(.white) }
                                 Text(isDeleting ? "Deleting…" : "Delete Account")
-                                    .font(DesignSystem.Typography.bodyMedium)
-                                    .fontWeight(.semibold)
+                                    .font(.system(size: 16, weight: .semibold))
                             }
                             .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, DesignSystem.Spacing.md)
-                            .background(backedUp && !isDeleting ? DesignSystem.Colors.error : DesignSystem.Colors.error.opacity(0.4))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .frame(height: 50)
+                            .background(backedUp && !isDeleting ? Look.down : Look.down.opacity(0.4))
+                            .clipShape(Capsule())
                         }
                         .disabled(!backedUp || isDeleting || recoveryPhrase.isEmpty)
                         .accessibilityIdentifier("settings.deleteAccount.confirm")

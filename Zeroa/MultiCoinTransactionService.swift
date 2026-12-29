@@ -35,7 +35,9 @@ class MultiCoinTransactionService: ObservableObject {
     
     // MARK: - Service Setup
     private func setupServices() {
-        for (coinType, service) in coinServices {
+        // 1.1.2: only initialize shipped coins (Telestai uses TLSBlockchainService, not this map)
+        for coinType in CoinType.shippedCases {
+            guard let service = coinServices[coinType] else { continue }
             Task {
                 await service.initialize()
                 await checkConnection(for: coinType)
@@ -44,7 +46,9 @@ class MultiCoinTransactionService: ObservableObject {
     }
     
     private func startMonitoring() {
-        // Monitor all coins every 30 seconds
+        // Skip the timer entirely when no multi-coin services are shipped (TLS-only).
+        guard coinServices.keys.contains(where: { ZeroaFeatureFlags.isCoinTypeEnabled($0) }) else { return }
+
         Timer.publish(every: 30, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
@@ -57,7 +61,8 @@ class MultiCoinTransactionService: ObservableObject {
     
     // MARK: - Connection Management
     func checkConnection(for coinType: CoinType) async {
-        guard let service = coinServices[coinType] else { return }
+        guard ZeroaFeatureFlags.isCoinTypeEnabled(coinType),
+              let service = coinServices[coinType] else { return }
         
         let isConnected = await service.checkNetworkStatus()
         await MainActor.run {
@@ -72,7 +77,8 @@ class MultiCoinTransactionService: ObservableObject {
     
     // MARK: - Balance Management
     func loadBalance(for coinType: CoinType) async {
-        guard let service = coinServices[coinType],
+        guard ZeroaFeatureFlags.isCoinTypeEnabled(coinType),
+              let service = coinServices[coinType],
               let address = walletService.loadAddress() else { return }
         
         let balance = await service.getBalance(address: address)
@@ -82,7 +88,7 @@ class MultiCoinTransactionService: ObservableObject {
     }
     
     func refreshAllBalances() async {
-        for coinType in CoinType.allCases {
+        for coinType in CoinType.shippedCases {
             await loadBalance(for: coinType)
         }
     }
@@ -93,7 +99,8 @@ class MultiCoinTransactionService: ObservableObject {
     
     // MARK: - Transaction History
     func loadTransactionHistory(for coinType: CoinType) async {
-        guard let service = coinServices[coinType],
+        guard ZeroaFeatureFlags.isCoinTypeEnabled(coinType),
+              let service = coinServices[coinType],
               let address = walletService.loadAddress() else { return }
         
         let transactions = await service.getTransactionHistory(address: address)
@@ -328,7 +335,7 @@ struct TransactionSummary {
 // MARK: - Transaction Analytics
 extension MultiCoinTransactionService {
     func getTransactionSummary() -> TransactionSummary {
-        let allTransactions = CoinType.allCases.flatMap { coinType in
+        let allTransactions = CoinType.shippedCases.flatMap { coinType in
             getTransactionHistory(for: coinType)
         }
         return TransactionSummary(transactions: allTransactions)
@@ -340,7 +347,7 @@ extension MultiCoinTransactionService {
     }
     
     func getRecentActivity(limit: Int = 10) -> [WalletTransaction] {
-        let allTransactions = CoinType.allCases.flatMap { coinType in
+        let allTransactions = CoinType.shippedCases.flatMap { coinType in
             getTransactionHistory(for: coinType)
         }
         return allTransactions
