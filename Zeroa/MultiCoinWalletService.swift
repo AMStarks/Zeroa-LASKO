@@ -29,8 +29,8 @@ class MultiCoinWalletService: ObservableObject {
             var addresses: [String: String] = [:]
             var success = true
             
-            // Derive addresses for all supported coins
-            for coinType in CoinType.allCases {
+            // Derive addresses only for shipped coins (1.1.2: Telestai)
+            for coinType in CoinType.shippedCases {
                 if let service = coinServices[coinType] {
                     let (derived, address) = await service.deriveAddress(from: mnemonic)
                     if derived, let address = address {
@@ -192,7 +192,7 @@ class MultiCoinWalletService: ObservableObject {
         Task {
             var status: [CoinType: Bool] = [:]
             
-            for coinType in CoinType.allCases {
+            for coinType in CoinType.shippedCases {
                 if let service = coinServices[coinType] {
                     let isConnected = await service.checkNetworkStatus()
                     status[coinType] = isConnected
@@ -268,16 +268,29 @@ class MultiCoinWalletService: ObservableObject {
     
     // MARK: - Private Methods
     private func setupCoinServices() {
-        // Note: TLSBlockchainService doesn't conform to CoinServiceProtocol, so we'll use BitcoinService as placeholder
-        coinServices[.telestai] = BitcoinService()
-        coinServices[.bitcoin] = BitcoinService()
-        coinServices[.flux] = FluxService()
-        coinServices[.litecoin] = LitecoinService()
-        coinServices[.kaspa] = KaspaService()
-        // Note: USDT and USDC would typically use the same service as Bitcoin since they're ERC-20 tokens
-        // For now, we'll use BitcoinService as a placeholder
-        coinServices[.usdt] = BitcoinService()
-        coinServices[.usdc] = BitcoinService()
+        // Register only shipped coins. Other coin classes stay in the tree for a later release.
+        // TLS balances use TLSBlockchainService in HomeView; keep a placeholder if telestai is shipped here.
+        if ZeroaFeatureFlags.isCoinTypeEnabled(.telestai) {
+            coinServices[.telestai] = BitcoinService() // placeholder protocol adapter; UI uses TLSBlockchainService
+        }
+        if ZeroaFeatureFlags.isCoinTypeEnabled(.bitcoin) {
+            coinServices[.bitcoin] = BitcoinService()
+        }
+        if ZeroaFeatureFlags.isCoinTypeEnabled(.flux) {
+            coinServices[.flux] = FluxService()
+        }
+        if ZeroaFeatureFlags.isCoinTypeEnabled(.litecoin) {
+            coinServices[.litecoin] = LitecoinService()
+        }
+        if ZeroaFeatureFlags.isCoinTypeEnabled(.kaspa) {
+            coinServices[.kaspa] = KaspaService()
+        }
+        if ZeroaFeatureFlags.isCoinTypeEnabled(.usdt) {
+            coinServices[.usdt] = BitcoinService()
+        }
+        if ZeroaFeatureFlags.isCoinTypeEnabled(.usdc) {
+            coinServices[.usdc] = BitcoinService()
+        }
     }
     
     private func loadWallets() {

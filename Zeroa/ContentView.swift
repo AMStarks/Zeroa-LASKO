@@ -153,8 +153,8 @@ struct ContentView: View {
                     
                     Spacer()
                     
-                    // Login Buttons
-                    VStack(spacing: DesignSystem.Spacing.lg) {
+                    // Login Buttons (Look welcome — Apple/Google IdP left out of 1.1.2; see PR notes)
+                    VStack(spacing: 12) {
                         PrimaryButton("Sign In", isLoading: isCheckingLogin) {
                             showSignInModal = true
                         }
@@ -162,6 +162,13 @@ struct ContentView: View {
                         SecondaryButton(title: "Create New Account") {
                             path.append("create")
                         }
+
+                        Text("Creates a local Zeroa identity. Your keys stay on this device.")
+                            .font(.system(size: 12))
+                            .foregroundColor(Look.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 4)
+                            .padding(.horizontal, 8)
                     }
                     .padding(.horizontal, DesignSystem.Spacing.lg)
                     
@@ -210,6 +217,12 @@ struct ContentView: View {
                 }
             }
             .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("-UI_TEST_WELCOME_ONLY") || args.contains("-RESET_FOR_SCREENSHOTS") {
+                    // Stay on welcome for Look UI screenshots — do not auto-login.
+                    path = NavigationPath()
+                    return
+                }
                 if ZeroaDemoMode.isEnabled {
                     seedScreenshotWalletIfNeeded()
                 } else {
@@ -398,6 +411,7 @@ struct CreateAccountView: View {
                 Toggle("I have written down my recovery phrase securely", isOn: $hasWrittenDown)
                     .font(DesignSystem.Typography.bodyMedium)
                     .foregroundColor(DesignSystem.Colors.text)
+                    .tint(Look.purple)
                     .padding(.horizontal, DesignSystem.Spacing.lg)
                 
                 // Action Buttons
@@ -564,20 +578,14 @@ struct HomeView: View {
     @State private var showAlert = false
     @State private var alertMessage = ""
     // @State private var prioritizedMessages: [ChatMessage] = [] // Types moved to inactive
-    // Coin Selection and Data
+    // Coin Selection and Data (1.1.2: Telestai only via ZeroaFeatureFlags.enabledCoinNames)
     @State private var selectedCoin: String = "Telestai"
-    @State private var availableCoins = ["Telestai", "Bitcoin", "USDT", "USDC", "Litecoin", "Flux", "Kaspa"]
+    @State private var availableCoins = ZeroaFeatureFlags.enabledCoinNames
     @State private var showFilter = false
-    @State private var filteredCoins: [String] = ["Telestai", "Bitcoin", "USDT", "USDC", "Litecoin", "Flux", "Kaspa"]
-    @State private var enabledCoins: [String: Bool] = [
-        "Telestai": true,
-        "Bitcoin": true,
-        "USDT": true,
-        "USDC": true,
-        "Litecoin": true,
-        "Flux": true,
-        "Kaspa": true
-    ]
+    @State private var filteredCoins: [String] = ZeroaFeatureFlags.enabledCoinNames
+    @State private var enabledCoins: [String: Bool] = Dictionary(
+        uniqueKeysWithValues: ZeroaFeatureFlags.enabledCoinNames.map { ($0, true) }
+    )
     @State private var coinBalance: Double = 0.0
     @State private var coinPrice: Double = 0.0
     @State private var coinPriceChange: Double = 0.0
@@ -637,8 +645,8 @@ struct HomeView: View {
     @State private var showReceiveSheet = false
     @State private var showTransactionsSheet = false
     
-    // Bottom Navigation
-    @State private var selectedTab = 0
+    // Bottom Navigation — Look tabs: 0 Profile, 1 Board, 2 Wallet, 3 Menu
+    @State private var selectedTab = 2
     @State private var showMessaging = false
     @State private var showHamburgerMenu = false
     
@@ -663,54 +671,35 @@ struct HomeView: View {
     }
 
     private func loadCoinDataAsync() async {
+        // 1.1.2: never fetch or display coins outside ZeroaFeatureFlags.enabledCoinNames
+        let coin = ZeroaFeatureFlags.isCoinNameEnabled(selectedCoin) ? selectedCoin : "Telestai"
+        if coin != selectedCoin {
+            await MainActor.run { selectedCoin = coin }
+        }
+
         if ZeroaDemoMode.isEnabled {
-            await MainActor.run { applyDemoMarketData(for: selectedCoin) }
+            await MainActor.run { applyDemoMarketData(for: coin) }
             return
         }
 
-        // Update coin-specific data based on selection
-        switch selectedCoin {
+        switch coin {
         case "Telestai":
             await loadTLSData()
-            // Update coin variables with TLS data
             await MainActor.run {
                 self.coinBalance = self.tlsBalance
                 self.coinPrice = self.tlsPrice
                 self.coinPriceChange = self.tlsPriceChange
                 self.priceHistory = self.tlsPriceHistory
             }
-        case "Bitcoin":
-            await loadBitcoinData()
-            await MainActor.run {
-                self.priceHistory = self.bitcoinPriceHistory
-            }
-        case "USDT":
-            await loadUSDTData()
-            await MainActor.run {
-                self.priceHistory = self.usdtPriceHistory
-            }
-        case "USDC":
-            await loadUSDCData()
-            await MainActor.run {
-                self.priceHistory = self.usdcPriceHistory
-            }
-        case "Litecoin":
-            await loadLitecoinData()
-            await MainActor.run {
-                self.priceHistory = self.litecoinPriceHistory
-            }
-        case "Flux":
-            await loadFluxData()
-            await MainActor.run {
-                self.priceHistory = self.fluxPriceHistory
-            }
-        case "Kaspa":
-            await loadKaspaData()
-            await MainActor.run {
-                self.priceHistory = self.kaspaPriceHistory
-            }
         default:
+            // Other coin loaders intentionally not called while gated off.
             await loadTLSData()
+            await MainActor.run {
+                self.coinBalance = self.tlsBalance
+                self.coinPrice = self.tlsPrice
+                self.coinPriceChange = self.tlsPriceChange
+                self.priceHistory = self.tlsPriceHistory
+            }
         }
     }
 
@@ -2013,237 +2002,31 @@ struct HomeView: View {
     }
 
     var body: some View {
-        ZStack {
-            DesignSystem.Colors.background
-                .ignoresSafeArea()
-            
-            VStack(spacing: 0) {
-                // Debug buttons removed per request
-                
-                // Selected Coin Details Card - Moved to top
-                if selectedCoin != "" {
-                    CardView {
-                        VStack(spacing: DesignSystem.Spacing.md) {
-                            // Selected coin info
-                            HStack {
-                                Text(selectedCoin)
-                                    .font(DesignSystem.Typography.headline)
-                                    .foregroundColor(DesignSystem.Colors.text)
-                                
-                                Spacer()
-                                
-                                if isLoadingPrice {
-                                    ProgressView()
-                                        .scaleEffect(0.8)
-                                }
-                            }
-                            
-                            VStack(spacing: DesignSystem.Spacing.md) {
-                                VStack(spacing: DesignSystem.Spacing.xs) {
-                                    // Currency value with price trend arrow
-                                    let selectedCurrency = UserDefaults.standard.string(forKey: "user_currency") ?? "USD"
-                                    let currencySymbol = getCurrencySymbol(for: selectedCurrency)
-                                    
-                                    if coinPrice > 0 {
-                                        HStack(spacing: DesignSystem.Spacing.sm) {
-                                            let totalValue = coinBalance * coinPrice
-                                            
-                                            // Format with thousands separators and 2 decimal places
-                                            let formattedValue = String(format: "%.2f", totalValue)
-                                            let parts = formattedValue.components(separatedBy: ".")
-                                            let integerPart = parts[0]
-                                            let decimalPart = parts.count > 1 ? parts[1] : "00"
-                                            
-                                            let thousandsFormatted = formatWithThousandsSeparators(integerPart)
-                                            
-                                            Text("\(currencySymbol)\(thousandsFormatted).\(decimalPart)")
-                                                .font(DesignSystem.Typography.titleMedium)
-                                                .foregroundColor(DesignSystem.Colors.text)
-                                                .multilineTextAlignment(.center)
-                                            
-                                            if coinPriceChange != 0 {
-                                                Image(systemName: coinPriceChange >= 0 ? "arrow.up.right" : "arrow.down.right")
-                                                    .foregroundColor(coinPriceChange >= 0 ? .green : .red)
-                                                    .font(.system(size: 16, weight: .semibold))
-                                            }
-                                        }
-                                    }
-                                    
-                                    // Coin amount below in smaller font
-                                    Text("\(formatCoinBalanceDisplay(coinBalance, coin: selectedCoin)) \(selectedCoin)")
-                                        .font(DesignSystem.Typography.bodyMedium)
-                                        .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        .multilineTextAlignment(.center)
-                                }
-                                
-                                // 7-Day Price Trend
-                                VStack(spacing: DesignSystem.Spacing.sm) {
-                                    HStack {
-                                        Text("7-Day Price Trend")
-                                            .font(DesignSystem.Typography.bodySmall)
-                                            .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        Spacer()
-                                    }
-                                    
-                                    if !priceHistory.isEmpty {
-                                        LineChartView(
-                                            data: priceHistory,
-                                            width: UIScreen.main.bounds.width - 80,
-                                            height: 60,
-                                            isPositive: coinPriceChange >= 0
-                                        )
-                                    } else {
-                                        Rectangle()
-                                            .fill(DesignSystem.Colors.surface)
-                                            .frame(height: 60)
-                                            .cornerRadius(DesignSystem.CornerRadius.small)
-                                    }
-                                    
-                                    // Coin Price below the chart
-                                    if coinPrice > 0 {
-                                        Text("$\(String(format: "%.5f", coinPrice)) per \(selectedCoin)")
-                                            .font(DesignSystem.Typography.bodyMedium)
-                                            .foregroundColor(DesignSystem.Colors.textSecondary)
-                                            .multilineTextAlignment(.center)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, DesignSystem.Spacing.lg)
-                    .padding(.top, DesignSystem.Spacing.md)
-                }
-                
-                // Transaction Action Buttons - Top section
-                HStack(spacing: DesignSystem.Spacing.md) {
-                    Button(action: {
-                        showSendSheet = true
-                    }) {
-                        VStack(spacing: DesignSystem.Spacing.sm) {
-                            ZStack {
-                                Circle()
-                                    .fill(DesignSystem.Colors.secondary)
-                                    .frame(width: 56, height: 56)
-                                
-                                Image(systemName: "arrow.up")
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .foregroundColor(.white)
-                            }
-                            
-                            Text("Send")
-                                .font(DesignSystem.Typography.bodyMedium)
-                                .fontWeight(.semibold)
-                                .foregroundColor(DesignSystem.Colors.text)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, DesignSystem.Spacing.md)
-                    }
-                    
-                    Button(action: {
-                        showReceiveSheet = true
-                    }) {
-                        VStack(spacing: DesignSystem.Spacing.sm) {
-                            ZStack {
-                                Circle()
-                                    .fill(DesignSystem.Colors.secondary)
-                                    .frame(width: 56, height: 56)
-                                
-                                Image(systemName: "arrow.down")
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .foregroundColor(.white)
-                            }
-                            
-                            Text("Receive")
-                                .font(DesignSystem.Typography.bodyMedium)
-                                .fontWeight(.semibold)
-                                .foregroundColor(DesignSystem.Colors.text)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, DesignSystem.Spacing.md)
-                    }
-                    
-                    Button(action: {
-                        showTransactionsSheet = true
-                    }) {
-                        VStack(spacing: DesignSystem.Spacing.sm) {
-                            ZStack {
-                                Circle()
-                                    .fill(DesignSystem.Colors.secondary)
-                                    .frame(width: 56, height: 56)
-                                
-                                Image(systemName: "clock.arrow.circlepath")
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .foregroundColor(.white)
-                            }
-                            
-                            Text("History")
-                                .font(DesignSystem.Typography.bodyMedium)
-                                .fontWeight(.semibold)
-                                .foregroundColor(DesignSystem.Colors.text)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, DesignSystem.Spacing.md)
-                    }
-                }
-                .padding(.horizontal, DesignSystem.Spacing.lg)
-                .padding(.top, DesignSystem.Spacing.lg)
-                
-                // Coin List - Trust Wallet Style with Filter
-                VStack(spacing: DesignSystem.Spacing.md) {
-                    // Filter Header
-                    HStack {
-                        Text("Assets")
-                            .font(DesignSystem.Typography.titleMedium)
-                            .fontWeight(.semibold)
-                            .foregroundColor(DesignSystem.Colors.text)
-                        
-                        Spacer()
-                        
-                        Button(action: {
-                            showFilter.toggle()
-                        }) {
-                            Image(systemName: showFilter ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                                .font(.system(size: 20))
-                                .foregroundColor(DesignSystem.Colors.secondary)
-                        }
-                    }
-                    .padding(.horizontal, DesignSystem.Spacing.lg)
-                    
-                    ScrollView {
-                        LazyVStack(spacing: DesignSystem.Spacing.sm) {
-                            ForEach(filteredCoins, id: \.self) { coin in
-                                CoinRowView(
-                                    coin: coin,
-                                    isSelected: selectedCoin == coin,
-                                    balance: getCoinBalance(for: coin),
-                                    price: getCoinPrice(for: coin),
-                                    priceChange: getCoinPriceChange(for: coin),
-                                    onTap: {
-                                        selectedCoin = coin
-                                        Task {
-                                            await loadCoinDataAsync()
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
-                    }
-                }
-                
-                Spacer()
-                
+        ZStack(alignment: .bottom) {
+            Look.canvas.ignoresSafeArea()
 
-                
-                // Bottom Navigation
-                BottomNavigationView(
-                    selectedTab: $selectedTab,
-                    showMessaging: $showMessaging,
-                    showHamburgerMenu: $showHamburgerMenu,
-                    path: $path,
-                    themeManager: themeManager
-                )
+            Group {
+                switch selectedTab {
+                case 0:
+                    ProfileView(path: $path, embeddedInTabs: true)
+                case 1:
+                    if ZeroaFeatureFlags.switchboardEnabled {
+                        HybridMessagingView()
+                    } else {
+                        BoardComingSoonView()
+                    }
+                case 3:
+                    MenuTabView(path: $path, showLogoutAlert: $showLogoutAlert)
+                default:
+                    walletTabContent
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom) {
+                Color.clear.frame(height: Look.tabBarClearance)
+            }
+
+            FloatingTabBar(selectedTab: $selectedTab)
         }
         .alert("Success", isPresented: $showAlert) {
             Button("OK") { }
@@ -2279,8 +2062,138 @@ struct HomeView: View {
             initialize()
             setupCompanionTaskListener()
             updateFilteredCoins()
+            if selectedTab != 0 && selectedTab != 1 && selectedTab != 3 {
+                selectedTab = 2
+            }
         }
         .navigationBarHidden(true)
+    }
+
+    /// Look-styled wallet home (balance, actions, assets).
+    private var walletTabContent: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Wallet")
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundColor(Look.ink)
+                    Spacer()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 18)
+
+                if selectedCoin != "" {
+                    LookCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(selectedCoin)
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundColor(Look.secondary)
+                                Spacer()
+                                if isLoadingPrice {
+                                    ProgressView().scaleEffect(0.8)
+                                }
+                            }
+
+                            let selectedCurrency = UserDefaults.standard.string(forKey: "user_currency") ?? "USD"
+                            let currencySymbol = getCurrencySymbol(for: selectedCurrency)
+
+                            if coinPrice > 0 {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    let totalValue = coinBalance * coinPrice
+                                    let formattedValue = String(format: "%.2f", totalValue)
+                                    let parts = formattedValue.components(separatedBy: ".")
+                                    let integerPart = parts[0]
+                                    let decimalPart = parts.count > 1 ? parts[1] : "00"
+                                    Text("\(currencySymbol)\(formatWithThousandsSeparators(integerPart)).\(decimalPart)")
+                                        .font(.system(size: 34, weight: .bold))
+                                        .foregroundColor(Look.ink)
+                                    if coinPriceChange != 0 {
+                                        Image(systemName: coinPriceChange >= 0 ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(coinPriceChange >= 0 ? Look.up : Look.down)
+                                    }
+                                }
+                            }
+
+                            Text("\(formatCoinBalanceDisplay(coinBalance, coin: selectedCoin)) \(selectedCoin)")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundColor(Look.ink)
+
+                            if !priceHistory.isEmpty {
+                                LineChartView(
+                                    data: priceHistory,
+                                    width: UIScreen.main.bounds.width - 80,
+                                    height: 44,
+                                    isPositive: coinPriceChange >= 0
+                                )
+                                .padding(.vertical, 8)
+                            }
+
+                            Text("7-Day Price Trend")
+                                .font(.system(size: 12))
+                                .foregroundColor(Look.secondary)
+
+                            if coinPrice > 0 {
+                                Text("$\(String(format: "%.5f", coinPrice)) per \(selectedCoin)")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundColor(Look.gold)
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .padding(.horizontal, 16)
+                }
+
+                HStack(spacing: 12) {
+                    SquircleButton(title: "Send", systemImage: "arrow.up") {
+                        showSendSheet = true
+                    }
+                    SquircleButton(title: "Receive", systemImage: "arrow.down") {
+                        showReceiveSheet = true
+                    }
+                    SquircleButton(title: "History", systemImage: "clock.arrow.circlepath", emphasized: true) {
+                        showTransactionsSheet = true
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 22)
+                .padding(.bottom, 22)
+
+                HStack {
+                    Text("Assets")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(Look.ink)
+                    Spacer()
+                    if ZeroaFeatureFlags.enabledCoinNames.count > 1 {
+                        CircleIconButton(systemImage: "line.3.horizontal.decrease") {
+                            showFilter = true
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+
+                LazyVStack(spacing: 0) {
+                    ForEach(filteredCoins, id: \.self) { coin in
+                        CoinRowView(
+                            coin: coin,
+                            isSelected: selectedCoin == coin,
+                            balance: getCoinBalance(for: coin),
+                            price: getCoinPrice(for: coin),
+                            priceChange: getCoinPriceChange(for: coin),
+                            onTap: {
+                                selectedCoin = coin
+                                Task { await loadCoinDataAsync() }
+                            }
+                        )
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(Look.canvas.ignoresSafeArea())
     }
     
     private func handleCommand(userInput: String = "") {
@@ -2371,8 +2284,12 @@ struct HomeView: View {
     }
     
     private func updateFilteredCoins() {
+        availableCoins = ZeroaFeatureFlags.enabledCoinNames
         filteredCoins = availableCoins.filter { coin in
-            enabledCoins[coin] ?? true
+            ZeroaFeatureFlags.isCoinNameEnabled(coin) && (enabledCoins[coin] ?? true)
+        }
+        if !ZeroaFeatureFlags.isCoinNameEnabled(selectedCoin) {
+            selectedCoin = ZeroaFeatureFlags.enabledCoinNames.first ?? "Telestai"
         }
     }
     
@@ -3014,7 +2931,7 @@ struct LineChartView: View {
                     }
                 }
             }
-            .stroke(isPositive ? Color.green : Color.red, lineWidth: 2)
+            .stroke(isPositive ? Look.purple : Look.down, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
         .frame(width: width, height: height)
         .onAppear {
@@ -3208,66 +3125,96 @@ struct CoinRowView: View {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 20))
-                        .foregroundColor(DesignSystem.Colors.secondary)
+                        .foregroundColor(Look.purple)
                 }
             }
             .padding(.horizontal, DesignSystem.Spacing.md)
             .padding(.vertical, DesignSystem.Spacing.sm)
-            .background(
-                RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.medium)
-                    .fill(isSelected ? DesignSystem.Colors.secondary.opacity(0.1) : DesignSystem.Colors.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.medium)
-                    .stroke(isSelected ? DesignSystem.Colors.secondary.opacity(0.3) : Color.clear, lineWidth: 1)
-            )
+            .background(Color.clear)
         }
         .buttonStyle(PlainButtonStyle())
     }
 }
 
+/// Legacy wrapper — Look uses FloatingTabBar. Kept for any remaining call sites.
 struct BottomNavigationView: View {
     @Binding var selectedTab: Int
     @Binding var showMessaging: Bool
     @Binding var showHamburgerMenu: Bool
     @Binding var path: NavigationPath
     @ObservedObject var themeManager: ThemeManager = .shared
-    
+
     var body: some View {
-        HStack(spacing: 0) {
-            // Profile Tab
-            Button(action: {
-                selectedTab = 0
-                path.append("profile")
-            }) {
-                Image(systemName: selectedTab == 0 ? "person.circle.fill" : "person.circle")
-                    .font(.system(size: 32, weight: .medium))
-                    .foregroundColor(selectedTab == 0 ? DesignSystem.Colors.secondary : DesignSystem.Colors.textSecondary)
-                    .frame(maxWidth: .infinity)
+        FloatingTabBar(selectedTab: $selectedTab)
+    }
+}
+
+/// Look Menu tab (Settings, Support, optional AI).
+struct MenuTabView: View {
+    @Binding var path: NavigationPath
+    @Binding var showLogoutAlert: Bool
+    @State private var showDeleteAccount = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Menu")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundColor(Look.ink)
+                Spacer()
+                Button("Logout") { showLogoutAlert = true }
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(Look.purple)
+                    .accessibilityIdentifier("menu.logout")
             }
-            
-            // Menu Tab (wallet-only: Switchboard + AI tabs gated off)
-            Button(action: {
-                selectedTab = 1
-                showHamburgerMenu = true
-            }) {
-                Image(systemName: selectedTab == 1 ? "line.3.horizontal.circle.fill" : "line.3.horizontal.circle")
-                    .font(.system(size: 32, weight: .medium))
-                    .foregroundColor(selectedTab == 1 ? DesignSystem.Colors.secondary : DesignSystem.Colors.textSecondary)
-                    .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 12)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 10) {
+                    LookCard {
+                        VStack(spacing: 0) {
+                            if ZeroaFeatureFlags.aiFeaturesEnabled {
+                                RowButton(title: "AI Features", icon: "brain.head.profile") {
+                                    path.append("ai")
+                                }
+                            }
+                            RowButton(title: "Settings", icon: "gearshape") {
+                                path.append("settings")
+                            }
+                            RowButton(title: "Support & Help", icon: "questionmark.circle") {
+                                path.append("support")
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+
+                    LookCard {
+                        RowButton(title: "Delete Account", icon: "trash", destructive: true) {
+                            showDeleteAccount = true
+                        }
+                        .accessibilityIdentifier("menu.deleteAccountShortcut")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+
+                    Text("Also available under Menu → Settings → Delete Account.")
+                        .font(.system(size: 12))
+                        .foregroundColor(Look.secondary)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 4)
+                }
+                .padding(.top, 8)
             }
-            .accessibilityIdentifier("bottomNav.menu")
         }
-        .padding(.vertical, DesignSystem.Spacing.md)
-        .padding(.bottom, DesignSystem.Spacing.xs) // 2mm from bottom of screen
-        .background(DesignSystem.Colors.background)
-        .overlay(
-            Rectangle()
-                .frame(height: 1)
-                .foregroundColor(DesignSystem.Colors.secondary.opacity(0.3)),
-            alignment: .top
-        )
-        .ignoresSafeArea(.container, edges: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Look.canvas.ignoresSafeArea())
+        .sheet(isPresented: $showDeleteAccount) {
+            DeleteAccountView {
+                path = NavigationPath()
+            }
+        }
     }
 }
 
@@ -3275,65 +3222,15 @@ struct HamburgerMenuView: View {
     @Binding var showHamburgerMenu: Bool
     @Binding var path: NavigationPath
     @Binding var showLogoutAlert: Bool
-    @Environment(\.dismiss) private var dismiss
-    
-    var body: some View {
-        ZStack {
-            DesignSystem.Colors.background
-                .ignoresSafeArea()
-            
-            VStack(spacing: 0) {
-                // Header
-                HStack {
-                    Button("Close") {
-                        showHamburgerMenu = false
-                    }
-                    .foregroundColor(DesignSystem.Colors.secondary)
-                    
-                    Spacer()
-                    
-                    Text("Menu")
-                        .font(DesignSystem.Typography.titleMedium)
-                        .foregroundColor(DesignSystem.Colors.text)
-                    
-                    Spacer()
-                    
-                    Button("Logout") {
-                        showLogoutAlert = true
-                        showHamburgerMenu = false
-                    }
-                    .foregroundColor(DesignSystem.Colors.secondary)
-                }
-                .padding(.horizontal, DesignSystem.Spacing.lg)
-                .padding(.vertical, DesignSystem.Spacing.md)
-                .background(DesignSystem.Colors.surface)
-                
-                // Menu Items
-                ScrollView {
-                    VStack(spacing: 0) {
-                        if ZeroaFeatureFlags.aiFeaturesEnabled {
-                            MenuButton(title: "AI Features", icon: "brain.head.profile") {
-                                path.append("ai")
-                                showHamburgerMenu = false
-                            }
-                        }
-                        
-                        MenuButton(title: "Settings", icon: "gearshape") {
-                            path.append("settings")
-                            showHamburgerMenu = false
-                        }
-                        
-                        MenuButton(title: "Support & Help", icon: "questionmark.circle") {
-                            path.append("support")
-                            showHamburgerMenu = false
-                        }
-                        
 
-                    }
-                    .padding(.vertical, DesignSystem.Spacing.md)
-                }
-            }
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Menu", trailing: "Close", trailingAction: {
+                showHamburgerMenu = false
+            })
+            MenuTabView(path: $path, showLogoutAlert: $showLogoutAlert)
         }
+        .background(Look.canvas.ignoresSafeArea())
     }
 }
 
@@ -3341,30 +3238,9 @@ struct MenuButton: View {
     let title: String
     let icon: String
     let action: () -> Void
-    
+
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: DesignSystem.Spacing.md) {
-                Image(systemName: icon)
-                    .font(.system(size: 20))
-                    .foregroundColor(DesignSystem.Colors.secondary)
-                    .frame(width: 24)
-                
-                Text(title)
-                    .font(DesignSystem.Typography.bodyMedium)
-                    .foregroundColor(DesignSystem.Colors.text)
-                
-                Spacer()
-                
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14))
-                    .foregroundColor(DesignSystem.Colors.textSecondary)
-            }
-            .padding(.vertical, DesignSystem.Spacing.sm)
-        }
-        .buttonStyle(PlainButtonStyle())
-        .padding(.horizontal, DesignSystem.Spacing.lg)
-        .padding(.vertical, DesignSystem.Spacing.sm)
+        RowButton(title: title, icon: icon, action: action)
     }
 }
 
@@ -3373,6 +3249,8 @@ struct MenuButton: View {
 // MARK: - Profile View
 struct ProfileView: View {
     @Binding var path: NavigationPath
+    /// When true, shown as a Look tab (no back chevron; title “Digital Fingerprint”).
+    var embeddedInTabs: Bool = false
     @State private var showAlert = false
     @State private var alertMessage = ""
     @State private var isStreaming = false
@@ -3399,212 +3277,174 @@ struct ProfileView: View {
     @State private var showLanguagePicker = false
     @State private var showCurrencyPicker = false
     @State private var showThemePicker = false
+    @State private var showLogoutConfirm = false
     @StateObject private var localizationManager = LocalizationManager.shared
     @StateObject private var themeManager = ThemeManager.shared
     private let walletService = WalletService.shared
     
     var body: some View {
-        ZStack {
-            DesignSystem.Colors.background
-                .ignoresSafeArea()
-            
-            VStack(spacing: DesignSystem.Spacing.lg) {
-                // Header with Back Button
-                HStack {
+        VStack(spacing: 0) {
+            HStack {
+                if !embeddedInTabs {
                     Button(action: {
-                        path.removeLast()
+                        if !path.isEmpty { path.removeLast() }
                     }) {
                         Image(systemName: "chevron.left")
-                            .foregroundColor(DesignSystem.Colors.text)
-                            .font(.system(size: 20))
-                            .padding(DesignSystem.Spacing.sm)
-                            .background(DesignSystem.Colors.surface)
+                            .foregroundColor(Look.ink)
+                            .font(.system(size: 18, weight: .semibold))
+                            .padding(10)
+                            .background(Look.wash)
                             .clipShape(Circle())
                     }
-                    
-                    Spacer()
-                    
-                    Text("Profile")
-                        .font(DesignSystem.Typography.titleMedium)
-                        .foregroundColor(DesignSystem.Colors.text)
-                    
-                    Spacer()
-                    
-                    // Placeholder for symmetry
-                    Circle()
-                        .fill(Color.clear)
-                        .frame(width: 44, height: 44)
                 }
-                .padding(.horizontal, DesignSystem.Spacing.lg)
-                .padding(.top, DesignSystem.Spacing.lg)
-                
-                ScrollView {
-                VStack(spacing: DesignSystem.Spacing.lg) {
-                        // Profile Picture Section
-                        CardView {
-                            VStack(spacing: DesignSystem.Spacing.md) {
-                                Text(LocalizedString.localized("personal_information"))
-                                    .font(DesignSystem.Typography.headline)
-                                    .foregroundColor(DesignSystem.Colors.text)
-                                
-                                // Profile Picture
-                                Button(action: {
-                                    showImagePicker = true
-                                }) {
-                                    if let profileImage = profileImage {
-                                        Image(uiImage: profileImage)
-                                            .resizable()
-                                            .aspectRatio(contentMode: .fill)
-                        .frame(width: 100, height: 100)
-                                            .clipShape(Circle())
-                        .overlay(
-                                                Circle()
-                                                    .stroke(DesignSystem.Colors.secondary, lineWidth: 3)
-                                            )
-                                    } else {
-                                        Image(systemName: "person.circle.fill")
-                                            .font(.system(size: 100))
-                                            .foregroundColor(DesignSystem.Colors.secondary)
-                                    }
-                                }
-                                
-                                Text(LocalizedString.localized("tap_to_upload_photo"))
-                                    .font(DesignSystem.Typography.caption)
-                                    .foregroundColor(DesignSystem.Colors.textSecondary)
-                                
-                                // Personal Info Display
-                                VStack(spacing: DesignSystem.Spacing.md) {
-                                    // Display Name
-                                    VStack(alignment: .leading, spacing: DesignSystem.Spacing.xs) {
-                                        Text(LocalizedString.localized("display_name"))
-                                            .font(DesignSystem.Typography.caption)
-                                            .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        Text(displayName.isEmpty ? LocalizedString.localized("not_set") : displayName)
-                                            .font(DesignSystem.Typography.bodyMedium)
-                                            .foregroundColor(DesignSystem.Colors.text)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(DesignSystem.Spacing.sm)
-                                    .background(DesignSystem.Colors.surface.opacity(0.5))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    
-                                    // Bio
-                                    VStack(alignment: .leading, spacing: DesignSystem.Spacing.xs) {
-                                        Text(LocalizedString.localized("bio"))
-                                            .font(DesignSystem.Typography.caption)
-                                            .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        Text(userBio.isEmpty ? LocalizedString.localized("not_set") : userBio)
-                                            .font(DesignSystem.Typography.bodyMedium)
-                                            .foregroundColor(DesignSystem.Colors.text)
-                                            .lineLimit(3)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(DesignSystem.Spacing.sm)
-                                    .background(DesignSystem.Colors.surface.opacity(0.5))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    
-                                    // Location
-                                    VStack(alignment: .leading, spacing: DesignSystem.Spacing.xs) {
-                                        Text(LocalizedString.localized("location"))
-                                            .font(DesignSystem.Typography.caption)
-                                            .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        Text(userLocation.isEmpty ? LocalizedString.localized("not_set") : userLocation)
-                                            .font(DesignSystem.Typography.bodyMedium)
-                                            .foregroundColor(DesignSystem.Colors.text)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(DesignSystem.Spacing.sm)
-                                    .background(DesignSystem.Colors.surface.opacity(0.5))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    
-                                    // Single Edit Button
-                                    Button(action: {
-                                        showEditPersonalInfo = true
-                                    }) {
-                                        HStack(spacing: DesignSystem.Spacing.sm) {
-                                            Image(systemName: "pencil")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DesignSystem.Colors.secondary)
-                                            Text(LocalizedString.localized("edit"))
-                                                .font(DesignSystem.Typography.bodyMedium)
-                                                .foregroundColor(DesignSystem.Colors.secondary)
-                                        }
-                                        .frame(maxWidth: .infinity)
-                                        .padding(DesignSystem.Spacing.sm)
-                                        .background(DesignSystem.Colors.secondary.opacity(0.1))
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
+                Text(embeddedInTabs ? "Digital Fingerprint" : "Profile")
+                    .font(.system(size: embeddedInTabs ? 28 : 22, weight: .bold))
+                    .foregroundColor(Look.ink)
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
 
-                        // Wallet Info
-                        CardView {
-                            VStack(alignment: .leading, spacing: DesignSystem.Spacing.md) {
-                                Text("Wallet Information")
-                                    .font(DesignSystem.Typography.headline)
-                                    .foregroundColor(DesignSystem.Colors.text)
-                                
-                                VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
-                                    Button(action: {
-                                        if let address = walletService.loadAddress() {
-                                            UIPasteboard.general.string = address
-                                            alertMessage = "Address copied to clipboard!"
-                                            showAlert = true
-                                        }
-                                    }) {
-                                        VStack(spacing: DesignSystem.Spacing.xs) {
-                                            Text("TLS Address")
-                                                .font(DesignSystem.Typography.caption)
-                                                .foregroundColor(DesignSystem.Colors.textSecondary)
-                                            
-                                            Text(formatAddress(walletService.loadAddress() ?? ""))
-                                                .font(DesignSystem.Typography.bodyMedium)
-                                                .foregroundColor(DesignSystem.Colors.text)
-                                                .multilineTextAlignment(.center)
-                                                .lineLimit(2)
-                                            
-                                            Text("Tap to copy")
-                                                .font(DesignSystem.Typography.caption)
-                                                .foregroundColor(DesignSystem.Colors.secondary)
-                                        }
-                                        .frame(maxWidth: .infinity)
-                                        .padding(DesignSystem.Spacing.sm)
-                                        .background(DesignSystem.Colors.surface.opacity(0.5))
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    }
-                                }
-                            }
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    VStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .fill(Look.up)
+                                .frame(width: 120, height: 120)
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 72))
+                                .foregroundColor(.white)
                         }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
-
-                        VStack(spacing: DesignSystem.Spacing.md) {
-                            Button(action: { showDeleteAccount = true }) {
-                                Text("Delete Account")
-                                    .font(DesignSystem.Typography.bodyMedium)
-                                    .fontWeight(.semibold)
-                                    .foregroundColor(DesignSystem.Colors.error)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, DesignSystem.Spacing.md)
-                                    .background(DesignSystem.Colors.error.opacity(0.12))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                            }
-                            .accessibilityIdentifier("profile.deleteAccount")
-
-                            PrimaryButton("Log Out") {
-                                logout()
-                            }
-                        }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
-                        
-                        Spacer(minLength: DesignSystem.Spacing.xl)
+                        Text("Active")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(Look.up)
                     }
-                    .padding(.vertical, DesignSystem.Spacing.lg)
+                    .padding(.top, 8)
+
+                    LookCard {
+                        VStack(spacing: 12) {
+                            Text(LocalizedString.localized("personal_information"))
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(Look.ink)
+
+                            Button(action: { showImagePicker = true }) {
+                                if let profileImage = profileImage {
+                                    Image(uiImage: profileImage)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fill)
+                                        .frame(width: 88, height: 88)
+                                        .clipShape(Circle())
+                                        .overlay(Circle().stroke(Look.lilac, lineWidth: 2))
+                                } else {
+                                    Image(systemName: "person.circle.fill")
+                                        .font(.system(size: 88))
+                                        .foregroundColor(Look.lilac)
+                                }
+                            }
+
+                            Text(LocalizedString.localized("tap_to_upload_photo"))
+                                .font(.system(size: 13))
+                                .foregroundColor(Look.secondary)
+
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(LocalizedString.localized("display_name"))
+                                        .font(.system(size: 12))
+                                        .foregroundColor(Look.secondary)
+                                    Text(displayName.isEmpty ? LocalizedString.localized("not_set") : displayName)
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundColor(Look.ink)
+                                }
+                                Spacer()
+                                CircleIconButton(systemImage: "pencil") {
+                                    showEditPersonalInfo = true
+                                }
+                            }
+
+                            if !userBio.isEmpty || !userLocation.isEmpty {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    if !userBio.isEmpty {
+                                        Text(userBio)
+                                            .font(.system(size: 14))
+                                            .foregroundColor(Look.secondary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    if !userLocation.isEmpty {
+                                        Text(userLocation)
+                                            .font(.system(size: 13))
+                                            .foregroundColor(Look.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .padding(.horizontal, 16)
+
+                    LookCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Wallet Information")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(Look.ink)
+
+                            Button(action: {
+                                if let address = walletService.loadAddress() {
+                                    UIPasteboard.general.string = address
+                                    alertMessage = "Address copied to clipboard!"
+                                    showAlert = true
+                                }
+                            }) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("TLS Address")
+                                        .font(.system(size: 12))
+                                        .foregroundColor(Look.secondary)
+                                    Text(formatAddress(walletService.loadAddress() ?? ""))
+                                        .font(.system(size: 16, weight: .medium, design: .monospaced))
+                                        .foregroundColor(Look.ink)
+                                    Text("Tap to copy")
+                                        .font(.system(size: 12))
+                                        .foregroundColor(Look.lilac)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(16)
+                    }
+                    .padding(.horizontal, 16)
+
+                    LookCard {
+                        RowButton(title: "View Usage Analytics", icon: "chart.xyaxis.line") {
+                            showAnalytics = true
+                        }
+                    }
+                    .padding(.horizontal, 16)
+
+                    LookCard {
+                        RowButton(title: "Delete Account", icon: "trash", destructive: true) {
+                            showDeleteAccount = true
+                        }
+                        .accessibilityIdentifier("profile.deleteAccount")
+                    }
+                    .padding(.horizontal, 16)
+
+                    Button("Log Out") { showLogoutConfirm = true }
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(Look.down)
+                        .padding(.bottom, 24)
                 }
             }
         }
+        .background(Look.canvas.ignoresSafeArea())
         .navigationBarHidden(true)
+        .alert("Log Out", isPresented: $showLogoutConfirm) {
+            Button("Cancel", role: .cancel) {}
+            Button("Log Out", role: .destructive) { logout() }
+        } message: {
+            Text("Are you sure you want to logout?")
+        }
         .alert("Success", isPresented: $showAlert) {
             Button("OK") { }
         } message: {
@@ -3965,188 +3805,91 @@ struct SupportView: View {
     @State private var bugCategories = ["General", "Wallet", "Send or Receive", "Display", "Performance", "Security"]
     
     var body: some View {
-        ZStack {
-            DesignSystem.Colors.background
-                .ignoresSafeArea()
-            
-            VStack(spacing: DesignSystem.Spacing.lg) {
-                // Header with Back Button
-                HStack {
-                    Button(action: {
-                        path.removeLast()
-                    }) {
-                        Image(systemName: "chevron.left")
-                            .foregroundColor(DesignSystem.Colors.text)
-                            .font(.system(size: 20))
-                            .padding(DesignSystem.Spacing.sm)
-                            .background(DesignSystem.Colors.surface)
-                            .clipShape(Circle())
-                    }
-                    
-                    Spacer()
-                    
-                    Text("Support & Help")
-                        .font(DesignSystem.Typography.titleMedium)
-                        .foregroundColor(DesignSystem.Colors.text)
-                    
-                    Spacer()
-                    
-                    // Placeholder for symmetry
-                    Circle()
-                        .fill(Color.clear)
-                        .frame(width: 44, height: 44)
-                }
-                .padding(.horizontal, DesignSystem.Spacing.lg)
-                .padding(.top, DesignSystem.Spacing.lg)
-                
-                ScrollView {
-                    VStack(spacing: DesignSystem.Spacing.lg) {
-                        // FAQ Section
-                        CardView {
-                            VStack(alignment: .leading, spacing: DesignSystem.Spacing.md) {
-                                Text("Frequently Asked Questions")
-                                    .font(DesignSystem.Typography.headline)
-                                    .foregroundColor(DesignSystem.Colors.text)
-                                
-                                VStack(spacing: DesignSystem.Spacing.md) {
-                                    Text("How do I create a new account?")
-                                        .font(DesignSystem.Typography.bodyMedium)
-                                        .foregroundColor(DesignSystem.Colors.text)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    
-                                    Text("Tap 'Create New Account' on the login screen. Write down your recovery phrase securely.")
-                            .font(DesignSystem.Typography.caption)
-                            .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .padding(DesignSystem.Spacing.sm)
-                                .background(DesignSystem.Colors.surface.opacity(0.5))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                
-                                VStack(spacing: DesignSystem.Spacing.md) {
-                                    Text("How do I delete my account?")
-                                        .font(DesignSystem.Typography.bodyMedium)
-                                        .foregroundColor(DesignSystem.Colors.text)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Support & Help", back: {
+                if !path.isEmpty { path.removeLast() }
+            })
 
-                                    Text("Open the menu, then Settings, then Delete Account. Your posts will remain, shown as deleted user, with your TLS address. Deleting the account does not affect on-chain funds. Back up your recovery phrase first.")
-                                        .font(DesignSystem.Typography.caption)
-                                        .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .padding(DesignSystem.Spacing.sm)
-                                .background(DesignSystem.Colors.surface.opacity(0.5))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                                VStack(spacing: DesignSystem.Spacing.md) {
-                                    Text("How do I change my theme?")
-                                        .font(DesignSystem.Typography.bodyMedium)
-                                        .foregroundColor(DesignSystem.Colors.text)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    
-                                    Text("Go to Menu → Settings → Preferences → Theme to change your app appearance.")
-                                        .font(DesignSystem.Typography.caption)
-                                        .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .padding(DesignSystem.Spacing.sm)
-                                .background(DesignSystem.Colors.surface.opacity(0.5))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                            }
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    LookCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Frequently Asked Questions")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(Look.ink)
+                            supportFAQ(
+                                "How do I create a new account?",
+                                "Tap Create New Account on the login screen. Write down your recovery phrase securely."
+                            )
+                            supportFAQ(
+                                "How do I delete my account?",
+                                "Open Menu → Settings → Delete Account (or use Delete Account on the Menu tab). Your posts remain as deleted user with your TLS address. On-chain funds are not affected. Back up your recovery phrase first."
+                            )
+                            supportFAQ(
+                                "How do I change my theme?",
+                                "Go to Menu → Settings → Preferences → Theme."
+                            )
                         }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
-                        
-                        // Support Actions
-                        CardView {
-                            VStack(alignment: .leading, spacing: DesignSystem.Spacing.md) {
-                                Text("Get Help")
-                                    .font(DesignSystem.Typography.headline)
-                                    .foregroundColor(DesignSystem.Colors.text)
-                                
-                VStack(spacing: DesignSystem.Spacing.md) {
-                                    Button(action: {
-                                        showBugReport = true
-                                    }) {
-                                        HStack {
-                                            Image(systemName: "exclamationmark.triangle.fill")
-                                                .foregroundColor(DesignSystem.Colors.error)
-                                            Text("Report a Bug")
-                                                .font(DesignSystem.Typography.bodyMedium)
-                                                .foregroundColor(DesignSystem.Colors.text)
-                                            Spacer()
-                                            Image(systemName: "chevron.right")
-                                                .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        }
-                                        .padding(.vertical, DesignSystem.Spacing.sm)
-                                    }
-                                    
-                                    Button(action: {
-                                        if let url = URL(string: "https://discord.gg/VmFXfHnZE5") {
-                                            UIApplication.shared.open(url)
-                                        }
-                                    }) {
-                                        HStack {
-                                            Image(systemName: "message.circle.fill")
-                                                .foregroundColor(DesignSystem.Colors.secondary)
-                                            Text("Speak with Team")
-                                                .font(DesignSystem.Typography.bodyMedium)
-                                                .foregroundColor(DesignSystem.Colors.text)
-                                            Spacer()
-                                            Image(systemName: "chevron.right")
-                                                .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        }
-                                        .padding(.vertical, DesignSystem.Spacing.sm)
-                                    }
-                                    
-                                    Button(action: {
-                                        // Email support
-                                        if let url = URL(string: "mailto:support@telestai.com") {
-                                            UIApplication.shared.open(url)
-                                        }
-                                    }) {
-                                        HStack {
-                                            Image(systemName: "envelope")
-                                                .foregroundColor(DesignSystem.Colors.secondary)
-                                            Text("Email Support")
-                                                .font(DesignSystem.Typography.bodyMedium)
-                                                .foregroundColor(DesignSystem.Colors.text)
-                                            Spacer()
-                                            Image(systemName: "chevron.right")
-                                                .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        }
-                                        .padding(.vertical, DesignSystem.Spacing.sm)
-                                    }
-                                    
-                                    Button(action: {
-                                        // Open documentation
-                                        if let url = URL(string: "https://docs.telestai.com") {
-                                            UIApplication.shared.open(url)
-                                        }
-                                    }) {
-                                        HStack {
-                                            Image(systemName: "doc.text")
-                                                .foregroundColor(DesignSystem.Colors.secondary)
-                                            Text("Documentation")
-                                                .font(DesignSystem.Typography.bodyMedium)
-                                                .foregroundColor(DesignSystem.Colors.text)
-                                            Spacer()
-                                            Image(systemName: "chevron.right")
-                                                .foregroundColor(DesignSystem.Colors.textSecondary)
-                                        }
-                                        .padding(.vertical, DesignSystem.Spacing.sm)
-                                    }
+                        .padding(16)
+                    }
+
+                    LookCard {
+                        VStack(spacing: 0) {
+                            Text("Get Help")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(Look.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 16)
+                            RowButton(title: "Report a Bug", icon: "exclamationmark.triangle.fill") {
+                                showBugReport = true
+                            }
+                            RowButton(title: "Speak with Team", icon: "message.circle.fill") {
+                                if let url = URL(string: "https://discord.gg/VmFXfHnZE5") {
+                                    UIApplication.shared.open(url)
+                                }
+                            }
+                            RowButton(title: "Email Support", icon: "envelope") {
+                                if let url = URL(string: "mailto:support@telestai.com") {
+                                    UIApplication.shared.open(url)
+                                }
+                            }
+                            RowButton(title: "Documentation", icon: "doc.text") {
+                                if let url = URL(string: "https://docs.telestai.com") {
+                                    UIApplication.shared.open(url)
+                                }
+                            }
+                            RowButton(title: "Support page", icon: "safari") {
+                                if let url = URL(string: "https://halo.telestai.io/support") {
+                                    UIApplication.shared.open(url)
                                 }
                             }
                         }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
                     }
                 }
+                .padding(16)
             }
         }
+        .background(Look.canvas.ignoresSafeArea())
         .navigationBarHidden(true)
         .sheet(isPresented: $showBugReport) {
             BugReportView(bugDescription: $bugDescription, bugCategory: $bugCategory, bugCategories: bugCategories)
         }
+    }
+
+    private func supportFAQ(_ question: String, _ answer: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(question)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundColor(Look.ink)
+            Text(answer)
+                .font(.system(size: 13))
+                .foregroundColor(Look.secondary)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Look.canvas)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -4159,100 +3902,35 @@ struct SettingsView: View {
     @StateObject private var themeManager = ThemeManager.shared
     
     var body: some View {
-        ZStack {
-            DesignSystem.Colors.background
-                .ignoresSafeArea()
-            
-            VStack(spacing: DesignSystem.Spacing.lg) {
-                // Header with Back Button
-                HStack {
-                    Button(action: {
-                        path.removeLast()
-                    }) {
-                        Image(systemName: "chevron.left")
-                            .foregroundColor(DesignSystem.Colors.text)
-                            .font(.system(size: 20))
-                            .padding(DesignSystem.Spacing.sm)
-                            .background(DesignSystem.Colors.surface)
-                            .clipShape(Circle())
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Settings", back: {
+                if !path.isEmpty { path.removeLast() }
+            })
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    if ZeroaFeatureFlags.aiFeaturesEnabled {
+                        AISettingsConsentCard()
+                            .padding(.horizontal, 16)
                     }
-                    
-                    Spacer()
-                    
-                    Text("Settings")
-                        .font(DesignSystem.Typography.titleMedium)
-                        .foregroundColor(DesignSystem.Colors.text)
-                    
-                    Spacer()
-                    
-                    // Placeholder for symmetry
-                    Circle()
-                        .fill(Color.clear)
-                        .frame(width: 44, height: 44)
-                }
-                .padding(.horizontal, DesignSystem.Spacing.lg)
-                .padding(.top, DesignSystem.Spacing.lg)
-                
-                ScrollView {
-                    VStack(spacing: DesignSystem.Spacing.lg) {
-                        if ZeroaFeatureFlags.aiFeaturesEnabled {
-                            AISettingsConsentCard()
-                                .padding(.horizontal, DesignSystem.Spacing.lg)
-                        }
-                
-                        CardView {
-                            VStack(alignment: .leading, spacing: DesignSystem.Spacing.md) {
-                                Text("Account")
-                                    .font(DesignSystem.Typography.headline)
-                                    .foregroundColor(DesignSystem.Colors.text)
 
-                                Button(action: { showDeleteAccount = true }) {
-                                    HStack {
-                                        Image(systemName: "trash")
-                                            .foregroundColor(DesignSystem.Colors.error)
-                                        Text("Delete Account")
-                                            .font(DesignSystem.Typography.bodyMedium)
-                                            .foregroundColor(DesignSystem.Colors.error)
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .foregroundColor(DesignSystem.Colors.textSecondary)
-                                    }
-                                }
-                                .accessibilityIdentifier("settings.deleteAccount")
-                            }
+                    settingsSection("Account") {
+                        RowButton(title: "Delete Account", icon: "trash", destructive: true) {
+                            showDeleteAccount = true
                         }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
+                        .accessibilityIdentifier("settings.deleteAccount")
+                    }
 
-                        CardView {
-                            VStack(alignment: .leading, spacing: DesignSystem.Spacing.md) {
-                                Text(LocalizedString.localized("preferences"))
-                                    .font(DesignSystem.Typography.headline)
-                                    .foregroundColor(DesignSystem.Colors.text)
-
-                                Button(action: { showThemePicker = true }) {
-                                    HStack {
-                                        Text(LocalizedString.localized("theme"))
-                                            .font(DesignSystem.Typography.bodyMedium)
-                                            .foregroundColor(DesignSystem.Colors.text)
-                                        Spacer()
-                                        Text(selectedTheme)
-                                            .font(DesignSystem.Typography.bodyMedium)
-                                            .foregroundColor(DesignSystem.Colors.secondary)
-                                        Image(systemName: "chevron.down")
-                                            .font(.system(size: 12))
-                                            .foregroundColor(DesignSystem.Colors.secondary)
-                                    }
-                                    .padding(DesignSystem.Spacing.sm)
-                                    .background(DesignSystem.Colors.secondary.opacity(0.1))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                            }
+                    settingsSection(LocalizedString.localized("preferences")) {
+                        RowButton(title: LocalizedString.localized("theme"), value: selectedTheme) {
+                            showThemePicker = true
                         }
-                        .padding(.horizontal, DesignSystem.Spacing.lg)
                     }
                 }
+                .padding(.bottom, 24)
             }
         }
+        .background(Look.canvas.ignoresSafeArea())
         .navigationBarHidden(true)
         .sheet(isPresented: $showDeleteAccount) {
             DeleteAccountView {
@@ -4272,6 +3950,24 @@ struct SettingsView: View {
         .onAppear {
             selectedTheme = UserDefaults.standard.string(forKey: "user_theme") ?? "Light"
         }
+    }
+
+    private func settingsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(0.8)
+                .foregroundColor(Look.secondary)
+                .padding(.horizontal, 24)
+            LookCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    content()
+                }
+                .padding(.vertical, 4)
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.top, 12)
     }
 }
 
@@ -5082,7 +4778,7 @@ struct FilterView: View {
                     // Filter Options
                     ScrollView {
                         VStack(spacing: DesignSystem.Spacing.md) {
-                            ForEach(Array(enabledCoins.keys.sorted()), id: \.self) { coin in
+                            ForEach(ZeroaFeatureFlags.enabledCoinNames.sorted(), id: \.self) { coin in
                                 HStack {
                                     // Coin Icon
                                     ZStack {
@@ -5114,11 +4810,11 @@ struct FilterView: View {
                                         get: { enabledCoins[coin] ?? true },
                                         set: { enabledCoins[coin] = $0 }
                                     ))
-                                    .toggleStyle(SwitchToggleStyle(tint: DesignSystem.Colors.secondary))
+                                    .toggleStyle(SwitchToggleStyle(tint: Look.purple))
                                 }
                                 .padding(.horizontal, DesignSystem.Spacing.lg)
                                 .padding(.vertical, DesignSystem.Spacing.sm)
-                                .background(DesignSystem.Colors.surface)
+                                .background(Look.wash)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                             }
                         }

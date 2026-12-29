@@ -3,13 +3,15 @@
 This repo hosts two apps: Zeroa and LASKO.
 
 - Zeroa
-  - CFBundleShortVersionString: 1.1.0
-  - CFBundleVersion (Build): 2
+  - CFBundleShortVersionString: 1.1.2
+  - CFBundleVersion (Build): 9
+  - Scope: Telestai (TLS) wallet only for 1.1.2; other coins gated behind `ZeroaFeatureFlags`
 - LASKO
   - CFBundleShortVersionString: 1.1.0
   - CFBundleVersion (Build): 2
 
 Changelog highlights:
+- Zeroa 1.1.2: Look UI refresh (floating tab bar, purple brand); Telestai-only assets for this release.
 - Composer (LASKO): Rebuilt with rich text, compact toolbar, width constraints, and X-style header. Bottom toolbar decoupled and resized; icons tinted to brand orange.
 - Feed actions (LASKO): Equidistant icons, active-state colors, count formatting fixed, TLS gold (#9C9876).
 - FluxDrive (LASKO): Menu entries, upgrade tiers, stored items view added.

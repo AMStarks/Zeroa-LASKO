@@ -1,8 +1,8 @@
-# App Privacy — domains & data (Zeroa 1.1.1)
+# App Privacy — domains & data (Zeroa 1.1.2)
 
 Use this to align **App Store Connect → App Privacy** with the binary.
 
-This build is **wallet-only**: Switchboard messaging and AI / xAI features are gated off and are not reachable in the UI.
+This build is **Telestai (TLS) wallet-only**: Switchboard messaging and AI / xAI features are gated off. Bitcoin, USDT, USDC, Litecoin, Flux, and Kaspa are not shown and their network clients are not called (`ZeroaFeatureFlags.enabledCoinTypes = [.telestai]`).
 
 ## External domains the app may call
 
@@ -10,27 +10,27 @@ This build is **wallet-only**: Switchboard messaging and AI / xAI features are g
 |--------|---------|
 | `halo.telestai.io` | Halo auth / API (`https://halo.telestai.io/api`) |
 | `telestai.cryptoscope.io` | TLS address / chain lookups |
-| `api.coingecko.com` | Coin prices & charts |
+| `api.coingecko.com` | TLS prices & charts |
 | `api.coinpaprika.com` | TLS price fallback |
 | `api.coincap.io` | TLS price / history fallback |
-| `blockstream.info` | Bitcoin address / fee / broadcast APIs |
-| `api.blockcypher.com` | Litecoin address / tx APIs |
-| `api.kaspa.org` | Kaspa address / tx APIs |
-| `explorer.runonflux.io` | Flux explorer APIs |
-| `api.runonflux.io` | Flux balance APIs |
 | `docs.telestai.com` | In-app docs + privacy policy link |
 | `discord.gg` | Community support link |
 | `support@telestai.com` | Support email (mailto) |
+| `halo.telestai.io/support` | Support page |
 
 **Not used in this build (gated off):**
 - `api.telestai.io` — Switchboard messaging (disabled)
 - `api.x.ai` — AI chat completions (disabled)
+- `blockstream.info` — Bitcoin APIs (coin gated off)
+- `api.blockcypher.com` — Litecoin APIs (coin gated off)
+- `api.kaspa.org` — Kaspa APIs (coin gated off)
+- `explorer.runonflux.io` / `api.runonflux.io` — Flux APIs (coin gated off)
 
 ## Data types collected / used
 
 | Data | Collected? | Linked to identity? | Used for |
 |------|------------|---------------------|----------|
-| Wallet address / public key | Yes (on-device + sent to Halo / chain explorers for balance & auth) | Yes (wallet identity) | App functionality |
+| Wallet address / public key | Yes (on-device + sent to Halo / TLS explorers for balance & auth) | Yes (wallet identity) | App functionality |
 | Recovery phrase / private keys | Yes — **Keychain / App Group on device only**; never sent to third parties | N/A (on-device secret) | App functionality |
 | Photos / camera images | Optional profile photo from Photo Library only | No | App functionality |
 | Audio / precise location / AI prompts | **No** in this build | — | — |

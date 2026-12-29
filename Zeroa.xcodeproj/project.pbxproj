@@ -8,12 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		036543CAB4F93C93996DA4B8 /* Pods_ZeroaTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 30C81F352212A2AF8DA40681 /* Pods_ZeroaTests.framework */; };
-		778C1213721B3453396C25E0 /* Pods_Zeroa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 046931055CB1555E41B1E172 /* Pods_Zeroa.framework */; };
 		847E3FE62E5D083F00D9A69C /* P256K in Frameworks */ = {isa = PBXBuildFile; productRef = 847E3FE52E5D083F00D9A69C /* P256K */; };
 		84FDE9F52E2674140043C535 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 84FDE9F42E2674140043C535 /* WebKit.framework */; };
 		84FDE9F92E26772E0043C535 /* EventKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 84FDE9F82E26772E0043C535 /* EventKit.framework */; };
 		84FDE9FB2E2677330043C535 /* MapKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 84FDE9FA2E2677330043C535 /* MapKit.framework */; };
 		B082587E3DD11EBB9D265605 /* Pods_ZeroaUITests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 72845BB10E76813EF800A0B4 /* Pods_ZeroaUITests.framework */; };
+		D7B63F806B1C198CC28CFFD4 /* Pods_Zeroa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 046931055CB1555E41B1E172 /* Pods_Zeroa.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,11 +73,15 @@
 		};
 		8449E2F12E24974A00F03C18 /* ZeroaTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = ZeroaTests;
 			sourceTree = "<group>";
 		};
 		8449E2FB2E24974A00F03C18 /* ZeroaUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = ZeroaUITests;
 			sourceTree = "<group>";
 		};
@@ -92,7 +96,7 @@
 				84FDE9F92E26772E0043C535 /* EventKit.framework in Frameworks */,
 				84FDE9FB2E2677330043C535 /* MapKit.framework in Frameworks */,
 				84FDE9F52E2674140043C535 /* WebKit.framework in Frameworks */,
-
+				D7B63F806B1C198CC28CFFD4 /* Pods_Zeroa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -274,7 +278,7 @@
 			mainGroup = 8449E2D82E24974900F03C18;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				847E3E582E5D04C200D9A69C /* XCRemoteSwiftPackageReference "secp256k1" */,
+				847E3E582E5D04C200D9A69C /* XCRemoteSwiftPackageReference "secp256k1.swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8449E2E22E24974900F03C18 /* Products */;
@@ -552,7 +556,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Zeroa/Zeroa.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 6G7Y6HSS5H;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -565,7 +569,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroa.wallet;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -583,7 +587,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Zeroa/Zeroa.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 6G7Y6HSS5H;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -596,7 +600,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroa.wallet;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -612,11 +616,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 6G7Y6HSS5H;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroa.wallet.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -632,11 +636,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 6G7Y6HSS5H;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroa.wallet.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -651,10 +655,10 @@
 			baseConfigurationReference = F5C65D645234632914F940DE /* Pods-ZeroaUITests.debug.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 6G7Y6HSS5H;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroa.wallet.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -669,10 +673,10 @@
 			baseConfigurationReference = F8B54004837913EF058AE92B /* Pods-ZeroaUITests.release.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 6G7Y6HSS5H;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroa.wallet.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -724,7 +728,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		847E3E582E5D04C200D9A69C /* XCRemoteSwiftPackageReference "secp256k1" */ = {
+		847E3E582E5D04C200D9A69C /* XCRemoteSwiftPackageReference "secp256k1.swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/GigaBitcoin/secp256k1.swift";
 			requirement = {
@@ -737,7 +741,7 @@
 /* Begin XCSwiftPackageProductDependency section */
 		847E3FE52E5D083F00D9A69C /* P256K */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 847E3E582E5D04C200D9A69C /* XCRemoteSwiftPackageReference "secp256k1" */;
+			package = 847E3E582E5D04C200D9A69C /* XCRemoteSwiftPackageReference "secp256k1.swift" */;
 			productName = P256K;
 		};
 /* End XCSwiftPackageProductDependency section */
