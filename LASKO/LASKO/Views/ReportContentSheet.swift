@@ -27,90 +27,66 @@ struct ReportContentSheet: View {
     }
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                Color(red: 0.15, green: 0.15, blue: 0.15)
-                    .ignoresSafeArea()
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("LASKO has zero tolerance for objectionable content and abusive users. Reports are reviewed and may lead to removal from the network.")
+                        .font(.system(size: 13))
+                        .foregroundColor(Look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text("LASKO has zero tolerance for objectionable content and abusive users. Reports are reviewed and may lead to removal from the network.")
-                            .font(.system(size: 13))
-                            .foregroundColor(.white.opacity(0.75))
-                            .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Reason")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Look.ink)
 
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Reason")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-
-                            ForEach(ReportReason.allCases) { reason in
-                                Button {
-                                    selectedReason = reason
-                                } label: {
-                                    HStack {
-                                        Image(systemName: selectedReason == reason ? "largecircle.fill.circle" : "circle")
-                                            .foregroundColor(Color(red: 1.0, green: 0.6, blue: 0.0))
-                                        Text(reason.rawValue)
-                                            .foregroundColor(.white)
-                                        Spacer()
-                                    }
-                                    .padding(.vertical, 8)
+                        ForEach(ReportReason.allCases) { reason in
+                            Button {
+                                selectedReason = reason
+                            } label: {
+                                HStack {
+                                    Image(systemName: selectedReason == reason ? "largecircle.fill.circle" : "circle")
+                                        .foregroundColor(Look.orange)
+                                    Text(reason.rawValue)
+                                        .foregroundColor(Look.ink)
+                                    Spacer()
                                 }
-                                .buttonStyle(PlainButtonStyle())
+                                .padding(.vertical, 8)
                             }
+                            .buttonStyle(.plain)
                         }
-                        .padding(16)
-                        .background(Color.white.opacity(0.06))
-                        .cornerRadius(14)
-
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Details (optional)")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-                            TextEditor(text: $details)
-                                .frame(minHeight: 100)
-                                .padding(8)
-                                .background(Color.white.opacity(0.08))
-                                .cornerRadius(10)
-                                .foregroundColor(.white)
-                                .scrollContentBackground(.hidden)
-                        }
-
-                        Button(action: submitReport) {
-                            HStack {
-                                if isSubmitting {
-                                    ProgressView().tint(.white)
-                                }
-                                Text(isSubmitting ? "Submitting…" : "Submit Report")
-                                    .font(.system(size: 16, weight: .semibold))
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(
-                                LinearGradient(
-                                    colors: [
-                                        Color(red: 1.0, green: 0.6, blue: 0.0),
-                                        Color(red: 1.0, green: 0.4, blue: 0.0)
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .cornerRadius(14)
-                        }
-                        .disabled(isSubmitting)
                     }
-                    .padding(20)
+                    .padding(16)
+                    .background(Look.wash)
+                    .clipShape(RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Details (optional)")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Look.ink)
+                        TextEditor(text: $details)
+                            .frame(minHeight: 100)
+                            .padding(8)
+                            .background(Look.wash)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .foregroundColor(Look.ink)
+                            .scrollContentBackground(.hidden)
+                    }
+
+                    FillButton(title: isSubmitting ? "Submitting…" : "Submit Report", enabled: !isSubmitting, isLoading: isSubmitting) {
+                        submitReport()
+                    }
+                    .accessibilityIdentifier("report.submit")
                 }
+                .padding(20)
             }
+            .background(Look.canvas.ignoresSafeArea())
             .navigationTitle("Report \(contentKind)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                        .foregroundColor(.white)
+                        .foregroundColor(Look.deep)
                 }
             }
             .alert(resultTitle, isPresented: $showResultAlert) {
@@ -124,7 +100,6 @@ struct ReportContentSheet: View {
     private func submitReport() {
         isSubmitting = true
 
-        // Hide immediately and persist — network failure must not undo local hide.
         if !didHideLocally {
             moderation.hidePost(id: post.id)
             didHideLocally = true

@@ -24,8 +24,20 @@ struct CommentsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            ScreenHeader(title: "Post", back: {
+                if promotedComment != nil {
+                    if !commentHistory.isEmpty {
+                        promotedComment = commentHistory.removeLast()
+                    } else {
+                        dismiss()
+                    }
+                } else {
+                    dismiss()
+                }
+            })
+
             ScrollView {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 12) {
                     // Original post or promoted comment at the top
                     if let promoted = promotedComment, moderation.shouldShow(promoted) {
                         // Show promoted comment as the main post
@@ -38,16 +50,16 @@ struct CommentsView: View {
                                 HStack {
                                     Text(laskoService.getDisplayName(for: promoted.author))
                                         .font(.system(size: 14, weight: .semibold))
-                                        .foregroundColor(LASKDesignSystem.Colors.text)
+                                        .foregroundColor(Look.ink)
                                     Spacer()
                                     Text(formatTimestamp(promoted.timestamp))
                                         .font(.system(size: 12, weight: .medium))
-                                        .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                                        .foregroundColor(Look.secondary)
                                 }
                                 
                                 Text(promoted.content)
                                     .font(.system(size: 14, weight: .regular))
-                                    .foregroundColor(LASKDesignSystem.Colors.text)
+                                    .foregroundColor(Look.ink)
                                     .multilineTextAlignment(.leading)
                                 
                                 // Action buttons for promoted comment (ensure full set of icons)
@@ -62,7 +74,7 @@ struct CommentsView: View {
                                             Text("Reply")
                                                 .font(.system(size: 12, weight: .medium))
                                         }
-                                        .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                                        .foregroundColor(Look.secondary)
                                     }
                                     .buttonStyle(PlainButtonStyle())
 
@@ -71,10 +83,10 @@ struct CommentsView: View {
                                         HStack(spacing: 4) {
                                             Image(systemName: "megaphone")
                                                 .font(.system(size: 12))
-                                                .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                                                .foregroundColor(Look.secondary)
                                             Text("0")
                                                 .font(.system(size: 12, weight: .medium))
-                                                .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                                                .foregroundColor(Look.secondary)
                                         }
                                     }
                                     .buttonStyle(PlainButtonStyle())
@@ -84,10 +96,10 @@ struct CommentsView: View {
                                         HStack(spacing: 4) {
                                             Image(systemName: "flame")
                                                 .font(.system(size: 12))
-                                                .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                                                .foregroundColor(Look.secondary)
                                             Text("0")
                                                 .font(.system(size: 12, weight: .medium))
-                                                .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                                                .foregroundColor(Look.secondary)
                                         }
                                     }
                                     .buttonStyle(PlainButtonStyle())
@@ -103,13 +115,13 @@ struct CommentsView: View {
                                 }
                             }
                             .padding(16)
-                            // Lighter grey for top promoted card to reinforce hierarchy (exactly match post view)
-                            .background(Color.white.opacity(0.05))
+                            .background(Look.wash)
+                            .clipShape(RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous))
                         }
                     } else if let originalPost = laskoService.posts.first(where: { $0.id == postId }),
                               moderation.shouldShow(originalPost) {
                         OriginalPostCard(post: originalPost)
-                            .padding(.vertical, 16)
+                            .padding(.vertical, 4)
                     }
                     
                     // Success/Error messages
@@ -168,23 +180,24 @@ struct CommentsView: View {
                                 }
                             } else {
                                 Text("No replies to this comment yet.")
-                                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                                    .foregroundColor(Look.secondary)
                                     .padding()
                             }
                         } else {
                             // Show original post's top-level comments
-                            // Ensure chronological ordering for top-level replies
+                            Text("Thread")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(Look.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 8)
+
                             let topLevel = moderation.visibleReplies(from: replies.filter { reply in
                                 let parentCode = reply.parentCode ?? ""
                                 return parentCode.isEmpty || parentCode == code
                             }.sorted { $0.timestamp < $1.timestamp })
                             
                             if !topLevel.isEmpty {
-                                // Add gap between top post and first comment
-                                Rectangle()
-                                    .fill(Color.clear)
-                                    .frame(height: 16)
-                                
                                 ForEach(Array(topLevel.enumerated()), id: \.element.id) { index, reply in
                                     CommentRow(
                                         comment: reply, 
@@ -199,24 +212,24 @@ struct CommentsView: View {
                                     )
                                     .environmentObject(laskoService)
                                     
-                                    // Add spacer gap between comments (except after the last one)
                                     if index < topLevel.count - 1 {
                                         Rectangle()
                                             .fill(Color.clear)
-                                            .frame(height: 8)
+                                            .frame(height: 4)
                                     }
                                 }
                             }
                         }
                     } else {
                         Text("No replies yet.")
-                            .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                            .foregroundColor(Look.secondary)
                             .padding()
                     }
                 }
-                .padding(.bottom, 100) // Extra padding for composer
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
-            .background(LASKDesignSystem.Colors.background)
+            .background(Look.canvas)
 
             // Composer at bottom
             VStack(spacing: 8) {
@@ -224,68 +237,50 @@ struct CommentsView: View {
                     HStack {
                         Text("Replying to \(laskoService.getDisplayName(for: replyingTo.author))")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(LASKDesignSystem.Colors.primary)
+                            .foregroundColor(Look.deep)
                         Spacer()
                         Button("Cancel") {
                             replyingToComment = nil
                         }
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                        .foregroundColor(Look.secondary)
                     }
                     .padding(.horizontal, 16)
                 }
                 
                 HStack(spacing: 8) {
-                    TextField(replyingToComment != nil ? "Write a reply…" : "Write a comment…", text: $replyText)
-                        .textFieldStyle(.roundedBorder)
-                        .background(LASKDesignSystem.Colors.cardBackground.opacity(0.3))
-                        .cornerRadius(8)
+                    TextField(replyingToComment != nil ? "Write a reply…" : "Reply", text: $replyText)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Look.wash)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     
-                    Button(isPosting ? "Posting…" : "Post") {
+                    Button(isPosting ? "…" : "Send") {
                         Task { await postReply() }
                     }
                     .disabled(isPosting || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(LASKDesignSystem.Colors.primary)
-                    .cornerRadius(8)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(Look.orange)
+                    .accessibilityIdentifier("thread.send")
                 }
                 .padding(.horizontal, 16)
             }
             .padding(.vertical, 12)
-            .background(LASKDesignSystem.Colors.cardBackground)
+            .background(Look.canvas)
+            .overlay(alignment: .top) {
+                Rectangle().fill(Color.black.opacity(0.06)).frame(height: 1)
+            }
         }
-        .background(LASKDesignSystem.Colors.background)
+        .background(Look.canvas.ignoresSafeArea())
         .onAppear {
             if let code = sequentialCode {
                 Task { await laskoService.fetchComments(forSequentialCode: code) }
             }
-            // Initialize navigation history with the original post as the first level
             if let originalPost = laskoService.posts.first(where: { $0.id == postId }) {
                 commentHistory = [originalPost]
             }
         }
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button("< Back") {
-                    if promotedComment != nil {
-                        // We're currently viewing a promoted comment, go back to previous level
-                        if !commentHistory.isEmpty {
-                            promotedComment = commentHistory.removeLast()
-                        } else {
-                            // No more history, go back to main feed
-                            dismiss()
-                        }
-                    } else {
-                        // We're viewing the original post, go back to main feed
-                        dismiss()
-                    }
-                }
-                .foregroundColor(LASKDesignSystem.Colors.primary)
-            }
-        }
+        .navigationBarHidden(true)
     }
 
     private func postReply() async {
@@ -344,17 +339,17 @@ struct OriginalPostCard: View {
             HStack {
                 Text(laskoService.getDisplayName(for: post.author))
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(LASKDesignSystem.Colors.text)
+                    .foregroundColor(Look.ink)
                 Spacer()
                 Text(formatTimestamp(post.timestamp))
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                    .foregroundColor(Look.secondary)
             }
             
             // Post content
             Text(post.content)
                 .font(.system(size: 14, weight: .regular))
-                .foregroundColor(LASKDesignSystem.Colors.text)
+                .foregroundColor(Look.ink)
                 .multilineTextAlignment(.leading)
             
             // Action bar with functionality
@@ -363,10 +358,10 @@ struct OriginalPostCard: View {
                 HStack(spacing: 4) {
                     Image(systemName: "message")
                         .font(.system(size: 14))
-                        .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                        .foregroundColor(Look.secondary)
                     Text("\(post.replies)")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                        .foregroundColor(Look.secondary)
                 }
                 
                 // Broadcast button
@@ -381,10 +376,10 @@ struct OriginalPostCard: View {
                     HStack(spacing: 4) {
                         Image(systemName: "megaphone")
                             .font(.system(size: 14))
-                            .foregroundColor(isAnnounced ? .green : LASKDesignSystem.Colors.textSecondary)
+                            .foregroundColor(isAnnounced ? .green : Look.secondary)
                         Text("\(broadcastCount)")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(isAnnounced ? .green : LASKDesignSystem.Colors.textSecondary)
+                            .foregroundColor(isAnnounced ? .green : Look.secondary)
                     }
                 }
                 .buttonStyle(PlainButtonStyle())
@@ -398,10 +393,10 @@ struct OriginalPostCard: View {
                     HStack(spacing: 4) {
                         Image(systemName: isLiked ? "flame.fill" : "flame")
                             .font(.system(size: 14))
-                            .foregroundColor(isLiked ? .red : LASKDesignSystem.Colors.textSecondary)
+                            .foregroundColor(isLiked ? .red : Look.secondary)
                         Text("\(likesCount)")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(isLiked ? .red : LASKDesignSystem.Colors.textSecondary)
+                            .foregroundColor(isLiked ? .red : Look.secondary)
                     }
                 }
                 .buttonStyle(PlainButtonStyle())
@@ -416,7 +411,8 @@ struct OriginalPostCard: View {
             }
         }
         .padding(16)
-        .background(Color.white.opacity(0.05))
+        .background(Look.wash)
+        .clipShape(RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous))
         .onAppear {
             likesCount = post.likes
         }
@@ -451,7 +447,7 @@ struct CommentRow: View {
                 // Vertical connection line for nested comments
                 if depth > 0 {
                     Rectangle()
-                        .fill(Color.orange.opacity(0.6))
+                        .fill(Look.orange.opacity(0.6))
                         .frame(width: 2)
                         .padding(.leading, CGFloat((depth - 1) * 16) + 8)
                         .offset(x: -8)
@@ -462,17 +458,17 @@ struct CommentRow: View {
                     HStack {
                         Text(laskoService.getDisplayName(for: comment.author))
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(LASKDesignSystem.Colors.text)
+                            .foregroundColor(Look.ink)
                         Spacer()
                         Text(formatTimestamp(comment.timestamp))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                            .foregroundColor(Look.secondary)
                     }
                     
                     // Comment content
                     Text(comment.content)
                         .font(.system(size: 14, weight: .regular))
-                        .foregroundColor(LASKDesignSystem.Colors.text)
+                        .foregroundColor(Look.ink)
                         .multilineTextAlignment(.leading)
                     
                     // Action buttons with functionality
@@ -487,7 +483,7 @@ struct CommentRow: View {
                                 Text("Reply")
                                     .font(.system(size: 12, weight: .medium))
                             }
-                            .foregroundColor(LASKDesignSystem.Colors.textSecondary)
+                            .foregroundColor(Look.secondary)
                         }
                         .buttonStyle(PlainButtonStyle())
                         
@@ -503,10 +499,10 @@ struct CommentRow: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "megaphone")
                                     .font(.system(size: 12))
-                                    .foregroundColor(isAnnounced ? .green : LASKDesignSystem.Colors.textSecondary)
+                                    .foregroundColor(isAnnounced ? .green : Look.secondary)
                                 Text("\(broadcastCount)")
                                     .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(isAnnounced ? .green : LASKDesignSystem.Colors.textSecondary)
+                                    .foregroundColor(isAnnounced ? .green : Look.secondary)
                             }
                         }
                         .buttonStyle(PlainButtonStyle())
@@ -520,10 +516,10 @@ struct CommentRow: View {
                             HStack(spacing: 4) {
                                 Image(systemName: isLiked ? "flame.fill" : "flame")
                                     .font(.system(size: 12))
-                                    .foregroundColor(isLiked ? .red : LASKDesignSystem.Colors.textSecondary)
+                                    .foregroundColor(isLiked ? .red : Look.secondary)
                                 Text("\(likesCount)")
                                     .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(isLiked ? .red : LASKDesignSystem.Colors.textSecondary)
+                                    .foregroundColor(isLiked ? .red : Look.secondary)
                             }
                         }
                         .buttonStyle(PlainButtonStyle())
@@ -555,7 +551,7 @@ struct CommentRow: View {
                                     Text("see \(childrenCount) more")
                                         .font(.system(size: 11, weight: .medium))
                                 }
-                                .foregroundColor(.orange)
+                                .foregroundColor(Look.orange)
                             }
                             .buttonStyle(PlainButtonStyle())
                         }
@@ -569,7 +565,7 @@ struct CommentRow: View {
             }
             .padding(.leading, CGFloat(depth * 16))
             .padding(16)
-            .background(LASKDesignSystem.Colors.cardBackground.opacity(0.1))
+            .background(Look.wash)
 
             // No longer showing children inline - they'll be shown when comment is promoted
         }
