@@ -16,9 +16,9 @@ class LASKThemeManager: ObservableObject {
         if let savedTheme = UserDefaults.standard.string(forKey: "lasko_theme") {
             currentTheme = savedTheme
         } else {
-            // Default to Dark for LASKO (maintains current appearance)
-            currentTheme = "Dark"
-            UserDefaults.standard.set("Dark", forKey: "lasko_theme")
+            // Look refresh (1.0.1): light canvas with orange brand
+            currentTheme = "Light"
+            UserDefaults.standard.set("Light", forKey: "lasko_theme")
         }
         updateTheme()
     }

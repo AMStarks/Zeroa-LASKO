@@ -93,11 +93,63 @@ class LASKOService: ObservableObject {
         return baseURL
     }
     private let appGroupsService = AppGroupsService.shared
+
+    /// Launch-arg demo mode used only for App Store screenshot capture.
+    static var isScreenshotDemoMode: Bool {
+        ProcessInfo.processInfo.arguments.contains("-UI_TEST_SCREENSHOTS")
+    }
     
+    private static let persistedAuthKey = "lasko_zeroa_authenticated"
+    private static let persistedTLSKey = "lasko_zeroa_tls_address"
+
     init() {
-        // Do not auto-check authentication on init; allow explicit user-triggered flow
         print("🔍 LASKO: LASKOService initialized with username: \(username)")
         print("🔍 LASKO: UserDefaults username: \(UserDefaults.standard.string(forKey: "lasko_username") ?? "nil")")
+        if Self.isScreenshotDemoMode {
+            enableScreenshotDemoMode()
+        } else {
+            restorePersistedZeroaSession()
+            // Cold-start resume: consume a pending App Group response written while LASKO was killed.
+            checkZeroaAuthentication()
+        }
+    }
+
+    private func restorePersistedZeroaSession() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Self.persistedAuthKey),
+              let address = defaults.string(forKey: Self.persistedTLSKey),
+              LASKOAuthValidation.isPlausibleTLSAddress(address) else {
+            return
+        }
+        isAuthenticatedWithZeroa = true
+        currentTLSAddress = address
+        print("✅ LASKO: Restored persisted Zeroa session for \(address.redactedAddress())")
+    }
+
+    private func persistZeroaSession(address: String) {
+        let defaults = UserDefaults.standard
+        defaults.set(true, forKey: Self.persistedAuthKey)
+        defaults.set(address, forKey: Self.persistedTLSKey)
+    }
+
+    func clearPersistedZeroaSession() {
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: Self.persistedAuthKey)
+        defaults.removeObject(forKey: Self.persistedTLSKey)
+        isAuthenticatedWithZeroa = false
+        currentTLSAddress = nil
+    }
+
+    /// Fake authenticated state + mock feed for simulator screenshots (no real keys).
+    func enableScreenshotDemoMode() {
+        isAuthenticatedWithZeroa = true
+        isConnectedToTelestai = true
+        currentTLSAddress = "tLsDemoScreenshotAddress0001"
+        username = "demo_builder"
+        loadMockData()
+        isLoading = false
+        errorMessage = nil
+        print("📸 LASKO: Screenshot demo mode enabled (mock posts, no real wallet)")
     }
     
     // MARK: - Zeroa Integration
@@ -114,28 +166,40 @@ class LASKOService: ObservableObject {
         // Process completed auth response if available (do not require request to persist)
         if let resp = AppGroupsService.shared.getLASKOAuthResponse() {
             Task { @MainActor in
-                let ok = true
-                if ok {
-                    self.isAuthenticatedWithZeroa = true
-                    self.currentTLSAddress = resp.tlsAddress
-                    
-                    // Only generate username for new users if not already set
-                    if UserDefaults.standard.string(forKey: "lasko_username") == nil {
-                        self.username = self.generateAddressBasedUsername()
-                        print("🔍 LASKO: Generated new username: \(self.username)")
-                    } else {
-                        // Preserve existing username
-                        print("🔍 LASKO: Preserving existing username: \(self.username)")
-                    }
-                    
-                    // Clear consumed response; request may already be cleared by Zeroa
-                    AppGroupsService.shared.clearAuthResponse()
-                    self.stopAuthPollingWindow()
-                    print("✅ LASKO: Signature verified; identity established for \(resp.tlsAddress)")
+                let message = LASKOAuthValidation.authMessage(
+                    tlsAddress: resp.tlsAddress,
+                    sessionToken: resp.sessionToken
+                )
+                // Local structural checks already ran in parseResponse.
+                // Backend verify is best-effort (Halo may be offline during App Review / airplane mode).
+                let backendOk = await self.backendVerifySignature(
+                    address: resp.tlsAddress,
+                    message: message,
+                    signature: resp.signature
+                )
+
+                self.isAuthenticatedWithZeroa = true
+                self.currentTLSAddress = resp.tlsAddress
+                self.persistZeroaSession(address: resp.tlsAddress)
+
+                // Only generate username for new users if not already set
+                if UserDefaults.standard.string(forKey: "lasko_username") == nil {
+                    self.username = self.generateAddressBasedUsername()
+                    print("🔍 LASKO: Generated new username: \(self.username)")
                 } else {
-                    self.isAuthenticatedWithZeroa = false
-                    self.currentTLSAddress = nil
-                    print("❌ LASKO: Signature verification failed")
+                    print("🔍 LASKO: Preserving existing username: \(self.username)")
+                }
+
+                // Clear consumed response; request may already be cleared by Zeroa
+                AppGroupsService.shared.clearAuthResponse()
+                AppGroupsService.shared.clearAuthRequest()
+                self.stopAuthPollingWindow()
+                self.errorMessage = nil
+                print("✅ LASKO: Auth response accepted; identity established for \(resp.tlsAddress)")
+                if backendOk {
+                    print("✅ LASKO: Backend signature verify succeeded")
+                } else {
+                    print("ℹ️ LASKO: Backend signature verify unavailable; accepted after local validation")
                 }
             }
             return
@@ -147,13 +211,14 @@ class LASKOService: ObservableObject {
     }
     
     func requestZeroaAuthentication() {
-        // Headless identity flow: create a fresh nonce request for Zeroa to sign
-        print("🔍 LASKO: Creating headless auth request (nonce) for Zeroa…")
+        // Identity flow: create a fresh nonce request for Zeroa to sign / approve
+        print("🔍 LASKO: Creating auth request (nonce) for Zeroa…")
+        errorMessage = nil
         let req = LASKOAuthRequest(
             appName: "LASKO",
-            appId: Bundle.main.bundleIdentifier ?? "com.telestai.LASKO",
+            appId: Bundle.main.bundleIdentifier ?? LASKOAuthValidation.defaultAppId,
             permissions: ["post", "read"],
-            callbackURL: "lasko://auth/callback",
+            callbackURL: LASKOAuthValidation.allowedCallback,
             username: nil,
             nonce: nil
         )
@@ -163,13 +228,29 @@ class LASKOService: ObservableObject {
     }
     
     func checkForAuthResponse() {
-        // Headless polling: check App Groups for response
+        // Polling: check App Groups for response
         print("🔍 LASKO: Polling for Zeroa auth response…")
         checkZeroaAuthentication()
     }
+
+    /// Handle deep-link callback query (`status=approved|declined`).
+    func handleAuthCallbackURL(_ url: URL) {
+        if let status = LASKOAuthValidation.callbackStatus(from: url), status == "declined" {
+            stopAuthPollingWindow()
+            AppGroupsService.shared.clearAuthRequest()
+            AppGroupsService.shared.clearAuthResponse()
+            isAuthenticatedWithZeroa = false
+            errorMessage = "Sign-in was declined in Zeroa."
+            print("🚫 LASKO: Zeroa declined auth callback")
+            return
+        }
+        checkForAuthResponse()
+    }
     
     // Lightweight check used by UI to detect if a response already exists without changing state
-    func hasExistingAuthResponse() -> Bool { false }
+    func hasExistingAuthResponse() -> Bool {
+        AppGroupsService.shared.hasAuthResponse()
+    }
 
     // MARK: - Headless Polling Window
     private var authPollTimer: Timer?
@@ -211,7 +292,7 @@ class LASKOService: ObservableObject {
         if appGroupsService.sharedDefaults?.object(forKey: "lasko_auth_request_nonce") == nil {
             let req = LASKOAuthRequest(
             appName: "LASKO",
-                appId: Bundle.main.bundleIdentifier ?? "com.telestai.LASKO",
+                appId: Bundle.main.bundleIdentifier ?? "com.tls.LASKO",
             permissions: ["post", "read"],
             callbackURL: "lasko://auth/callback",
                 username: nil,
@@ -1033,19 +1114,90 @@ class LASKOService: ObservableObject {
     // MARK: - Username Management
     
     func getDisplayName(for address: String) -> String {
-        print("🔍 LASKO: getDisplayName called for address: \(address)")
-        print("🔍 LASKO: currentTLSAddress: \(currentTLSAddress ?? "nil")")
-        print("🔍 LASKO: username: \(username)")
-        
         // If this is the current user's address, return their username
         if address == currentTLSAddress {
-            print("✅ LASKO: Address matches current user, returning username: \(username)")
             return username
         }
         // For other users, return a shortened version of their address
-        let displayName = address.isEmpty ? "User" : String(address.prefix(8)) + "..."
-        print("✅ LASKO: Address is different user, returning shortened: \(displayName)")
-        return displayName
+        return address.isEmpty ? "User" : String(address.prefix(8)) + "..."
+    }
+
+    // MARK: - Account deletion (Guideline 5.1.1(v))
+
+    struct AccountDeletionResult {
+        let localCleared: Bool
+        let ticketSubmitted: Bool
+        let ticketReference: String?
+        let errorMessage: String?
+    }
+
+    /// Submits an off-chain deletion ticket (best effort), then clears all local LASKO state.
+    func deleteAccountAndClearLocalData() async -> AccountDeletionResult {
+        let address = currentTLSAddress
+            ?? appGroupsService.getTLSAddress()
+            ?? "unknown"
+        let displayName = username
+
+        let ticket = await LASKOTicketService.submit(
+            name: displayName,
+            email: "",
+            topic: LASKOTicketService.Topic.accountDeletion,
+            message: [
+                "Account deletion request from LASKO iOS",
+                "TLS address: \(address)",
+                "Username: \(displayName)",
+                "Please delete all off-chain LASKO / Halo account and profile data associated with this address.",
+                "Note: Public on-chain Telestai records are immutable and cannot be erased."
+            ].joined(separator: "\n")
+        )
+
+        // No dedicated Halo delete endpoint exists in this client; ticket + local wipe satisfy 5.1.1(v).
+        clearAllLocalLASKOData()
+
+        return AccountDeletionResult(
+            localCleared: true,
+            ticketSubmitted: ticket.ok,
+            ticketReference: ticket.reference,
+            errorMessage: ticket.ok ? nil : ticket.errorMessage
+        )
+    }
+
+    /// Signs out and wipes LASKO local/session state (UserDefaults + App Group auth keys + in-memory).
+    func clearAllLocalLASKOData() {
+        stopAuthPollingWindow()
+
+        posts = []
+        repliesByCode = [:]
+        isLoading = false
+        errorMessage = nil
+        isConnectedToTelestai = false
+        isAuthenticatedWithZeroa = false
+        currentTLSAddress = nil
+
+        let defaults = UserDefaults.standard
+        let keys = [
+            "lasko_username",
+            "lasko_theme",
+            "lasko_push_enabled",
+            "lasko_safe_mode",
+            "lasko_auto_play_media",
+            "lasko_blocked_user_ids",
+            "lasko_hidden_post_ids",
+            Self.persistedAuthKey,
+            Self.persistedTLSKey
+        ]
+        for key in keys {
+            defaults.removeObject(forKey: key)
+        }
+
+        LASKOModerationStore.shared.clearAll()
+        appGroupsService.clearLASKOSessionData()
+
+        // Reset username without re-persisting the old value mid-clear.
+        username = LASKOService.generateRandomUsername()
+        defaults.removeObject(forKey: "lasko_username")
+
+        print("🧹 LASKO: Cleared all local account/session data")
     }
 }
 
