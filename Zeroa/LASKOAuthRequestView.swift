@@ -81,7 +81,8 @@ struct LASKOAuthRequestView: View {
                 if showManualReturn {
                     Button {
                         // Final manual attempt: custom scheme only (no web fallback)
-                        if let url = URL(string: authRequest.callbackURL + "?status=approved") {
+                        let status = AppGroupsService.shared.hasAuthResponse() ? "approved" : "declined"
+                        if let url = URL(string: authRequest.callbackURL + "?status=\(status)") {
                             UIApplication.shared.open(url, options: [:], completionHandler: nil)
                         }
                         dismiss()
