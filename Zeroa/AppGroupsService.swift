@@ -13,9 +13,9 @@ class AppGroupsService {
             print("🔧 AppGroupsService initialized with group: \(appGroupIdentifier)")
             print("✅ Zeroa: App Groups container accessible")
         } else {
-            // Wallet-only fallback when the App Group isn't on the App ID / profile yet.
-            sharedDefaults = .standard
-            print("⚠️ Zeroa: App Group \(appGroupIdentifier) unavailable — using UserDefaults.standard")
+            // Do not fall back to UserDefaults.standard — that silently splits LASKO/Zeroa.
+            sharedDefaults = nil
+            print("❌ Zeroa: App Group \(appGroupIdentifier) unavailable — LASKO handoff will not work until the App ID includes this group")
         }
     }
     

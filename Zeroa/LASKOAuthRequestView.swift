@@ -81,7 +81,8 @@ struct LASKOAuthRequestView: View {
                 if showManualReturn {
                     Button {
                         // Final manual attempt: custom scheme only (no web fallback)
-                        if let url = URL(string: authRequest.callbackURL + "?status=approved") {
+                        let status = AppGroupsService.shared.hasAuthResponse() ? "approved" : "declined"
+                        if let url = URL(string: authRequest.callbackURL + "?status=\(status)") {
                             UIApplication.shared.open(url, options: [:], completionHandler: nil)
                         }
                         dismiss()
@@ -188,7 +189,7 @@ struct LASKOAuthRequestView: View {
             signature: signature,
             timestamp: timestamp,
             expiresAt: expiresAt,
-            permissions: ["post", "read"]
+            permissions: authRequest.permissions.isEmpty ? ["post", "read"] : authRequest.permissions
         )
         
         print("🔑 Created auth response with real signature: \(sessionToken)")
