@@ -188,7 +188,7 @@ struct LASKOAuthRequestView: View {
             signature: signature,
             timestamp: timestamp,
             expiresAt: expiresAt,
-            permissions: ["post", "read"]
+            permissions: authRequest.permissions.isEmpty ? ["post", "read"] : authRequest.permissions
         )
         
         print("🔑 Created auth response with real signature: \(sessionToken)")

@@ -9,6 +9,8 @@ struct ZeroaApp: App {
     @StateObject private var authService = LASKOAuthService()
     @State private var laskoCheckTimer: Timer?
     @State private var didNotifyLASKO = false
+    /// Remember a deep-link request until the user finishes logging into Zeroa.
+    @State private var deferredAuthRequest: LASKOAuthRequest?
     
     var body: some Scene {
         WindowGroup {
@@ -16,6 +18,17 @@ struct ZeroaApp: App {
                 .environmentObject(authManager)
                 .onOpenURL { url in
                     handleLASKORequest(url)
+                }
+                .sheet(isPresented: $showingLASKOAuth, onDismiss: {
+                    // Keep deferred request only if still pending in App Groups.
+                    if authService.checkForPendingAuthRequest() == nil {
+                        deferredAuthRequest = nil
+                        laskoAuthRequest = nil
+                    }
+                }) {
+                    if let request = laskoAuthRequest {
+                        LASKOAuthRequestView(authRequest: request)
+                    }
                 }
                 .onAppear {
                     Task { await HaloService.shared.ensureToken() }
@@ -36,23 +49,22 @@ struct ZeroaApp: App {
                         AppGroupsService.shared.sharedDefaults?.synchronize()
                     }
                 }
-                // Headless mode: no sheet presentation
                 .onChange(of: authManager.isAuthenticated) { isAuthed in
                     print("🔍 Auth state changed: isAuthenticated=\(isAuthed)")
-                    if isAuthed, let pendingRequest = authService.checkForPendingAuthRequest() {
-                        Task { await headlessApproveLASKO(request: pendingRequest) }
+                    guard isAuthed else { return }
+                    if let deferred = deferredAuthRequest {
+                        presentLASKOApproval(deferred)
+                        return
+                    }
+                    if let pendingRequest = authService.checkForPendingAuthRequest() {
+                        presentLASKOApproval(pendingRequest)
                     }
                 }
                 .onAppear {
                     checkForPendingLASKORequests()
                     startLASKORequestTimer()
-                    // Do not reset didNotifyLASKO on appear to avoid re-opening LASKO on stale responses
-                    // If a stored request is already present when coming to foreground for the first time, show immediately
                     if let pendingRequest = authService.checkForPendingAuthRequest() {
-                        if authManager.isAuthenticated {
-                            Task { await headlessApproveLASKO(request: pendingRequest) }
-                            didNotifyLASKO = false
-                        }
+                        presentLASKOApproval(pendingRequest)
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
@@ -94,14 +106,7 @@ struct ZeroaApp: App {
             print("📥 Found pending LASKO auth request: \(pendingRequest.appName)")
             print("📋 Request details: \(pendingRequest.permissions)")
             print("🔍 Current auth state: isAuthenticated=\(authManager.isAuthenticated)")
-            
-            // Headless: if logged in, sign and respond silently; otherwise do nothing
-            if authManager.isAuthenticated {
-                print("✅ Zeroa is logged in - performing headless approval")
-                Task { await headlessApproveLASKO(request: pendingRequest) }
-            } else {
-                print("❌ Zeroa is not logged in - deferring headless approval until login")
-            }
+            presentLASKOApproval(pendingRequest)
             return
         }
         
@@ -109,11 +114,38 @@ struct ZeroaApp: App {
         if let authResponse = authService.getAuthResponseFromZeroa() {
             print("✅ Found completed LASKO auth response")
             print("📋 Response details: \(authResponse.tlsAddress) - \(authResponse.permissions)")
-            // Headless: do not app-switch; simply leave response for LASKO to consume
+            // Leave response for LASKO to consume; optionally nudge callback once.
+            if !didNotifyLASKO {
+                didNotifyLASKO = true
+                openLASKOCallback(status: "approved")
+            }
             return
         }
         
         print("✅ No pending LASKO auth requests")
+    }
+
+    /// Show the Approve/Deny sheet once per pending request (Chief expected tick flow).
+    private func presentLASKOApproval(_ request: LASKOAuthRequest) {
+        if !authManager.isAuthenticated {
+            print("❌ Zeroa is not logged in - deferring LASKO approval until login")
+            deferredAuthRequest = request
+            return
+        }
+        guard !showingLASKOAuth else { return }
+        print("✅ Zeroa is logged in - showing LASKO authentication UI")
+        laskoAuthRequest = request
+        showingLASKOAuth = true
+        deferredAuthRequest = nil
+        didNotifyLASKO = false
+    }
+
+    private func openLASKOCallback(status: String) {
+        let urlString = "lasko://auth/callback?status=\(status)"
+        guard let url = URL(string: urlString) else { return }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
     }
 
     // MARK: - Background handshakes (post-sign + token refresh)
@@ -144,28 +176,24 @@ struct ZeroaApp: App {
         }
     }
     
-    private func headlessApproveLASKO(request: LASKOAuthRequest) async {
-        do {
-            print("✍️ Zeroa: Creating session and signature for LASKO headlessly…")
-            let session = try await authService.createLASKOAuthSession(permissions: request.permissions)
-            authService.sendAuthResponseToLASKO(session)
-            print("✅ Zeroa: Auth response written to App Groups for LASKO")
-        } catch {
-            print("❌ Zeroa: Failed to create/send LASKO auth response: \(error)")
-        }
-    }
-    
     private func handleLASKORequest(_ url: URL) {
         print("🔗 Received URL scheme request: \(url)")
         
-        // Custom scheme only: zeroa://auth
+        // Custom scheme only: zeroa://auth  (also zeroa://auth/request)
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         guard url.scheme == "zeroa", url.host == "auth" else {
             print("❌ Invalid URL for LASKO request: \(url)")
             return
         }
         
-        // Extract parameters
+        // Prefer the App Group request LASKO already wrote (nonce + correct appId).
+        if let pending = authService.checkForPendingAuthRequest() {
+            print("📥 Using pending App Group LASKO request for URL open")
+            presentLASKOApproval(pending)
+            return
+        }
+        
+        // Extract parameters from URL when no App Group payload exists
         let queryItems = components?.queryItems ?? []
         
         var requestData: [String: String] = [:]
@@ -173,16 +201,14 @@ struct ZeroaApp: App {
             requestData[item.name] = item.value
         }
         
-        // Extract LASKO's request
         let appName = requestData["app"] ?? "LASKO"
-        let appId = requestData["appId"] ?? "com.telestai.LASKO"
+        let appId = requestData["appId"] ?? "com.tls.LASKO"
         let permissions = requestData["permissions"]?.components(separatedBy: ",") ?? ["post", "read"]
         let callbackURL = requestData["callback"] ?? "lasko://auth/callback"
         let username = requestData["username"]
         
         print("📥 Processing LASKO request via URL scheme: \(appName)")
         
-        // Create auth request object
         let authRequest = LASKOAuthRequest(
             appName: appName,
             appId: appId,
@@ -192,14 +218,9 @@ struct ZeroaApp: App {
             nonce: requestData["nonce"]
         )
         
-        // ALWAYS show manual approval - NEVER auto-process
-        if authManager.isAuthenticated {
-            print("✅ Zeroa is logged in - showing authentication UI")
-            laskoAuthRequest = authRequest
-            showingLASKOAuth = true
-        } else {
-            print("❌ Zeroa is not logged in - cannot authenticate LASKO")
-        }
+        // Persist so login → approve still works if user wasn't authenticated yet.
+        AppGroupsService.shared.storeLASKOAuthRequest(authRequest)
+        presentLASKOApproval(authRequest)
     }
 }
 
