@@ -1,22 +1,25 @@
 import SwiftUI
 
-/// LASKO Look design tokens and shared components (from LASKO Look prototype, Aug 2026).
-/// Orange brand, light canvas — live app uses LASKOService, never LookSession dummy data.
+/// LASKO Look design tokens and shared components.
+/// Brand colours come from `LaskoColors` (`#FF6505` primary). Light canvas only.
+/// Live app uses LASKOService, never LookSession dummy data.
 enum Look {
-    static let orange = Color(red: 1.0, green: 0.60, blue: 0.0)
-    static let deep = Color(red: 0.85, green: 0.32, blue: 0.02)
+    /// Primary brand orange — `#FF6505` (Lascaux Ochre).
+    static let orange = Color.laskoOrange
+    /// Deeper orange for outlines / emphasis (accessible link tone).
+    static let deep = Color.laskoOrangeTextAA
     static let gold = Color(red: 0.61, green: 0.60, blue: 0.46)
-    static let ink = Color(red: 0.07, green: 0.07, blue: 0.08)
-    static let secondary = Color(red: 0.42, green: 0.42, blue: 0.45)
-    static let canvas = Color.white
-    static let wash = Color(red: 0.955, green: 0.948, blue: 0.940)
+    static let ink = Color.laskoBlack
+    static let secondary = Color.laskoMuted
+    static let canvas = Color.laskoWhite
+    static let wash = Color(red: 0.965, green: 0.965, blue: 0.965)
     static let up = Color(red: 0.12, green: 0.62, blue: 0.38)
     static let down = Color(red: 0.82, green: 0.22, blue: 0.24)
-    static let warn = Color(red: 0.85, green: 0.45, blue: 0.08)
+    static let warn = Color.laskoOrangeTextAA
     static let radius: CGFloat = 20
     static let cardRadius: CGFloat = 18
-    static let welcomeCharcoal = Color(red: 0.15, green: 0.15, blue: 0.15)
-    static let tabTitleFont = Font.system(size: 28, weight: .bold)
+    static let welcomeCharcoal = Color.laskoSurfaceDark
+    static let tabTitleFont = LaskoFont.hero(28)
     static let tabHeaderRowHeight: CGFloat = 40
     static let tabHeaderTopPadding: CGFloat = 12
     static let tabHeaderBottomPadding: CGFloat = 8
@@ -41,7 +44,7 @@ struct FillButton: View {
                         .scaleEffect(0.8)
                 }
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(LaskoFont.button(16))
                     .foregroundColor(.white)
             }
             .frame(maxWidth: .infinity)
@@ -61,7 +64,7 @@ struct OutlineButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(LaskoFont.button(16))
                 .foregroundColor(Look.deep)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
@@ -80,7 +83,7 @@ struct WelcomeOutlineButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(LaskoFont.button(16))
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
@@ -108,7 +111,7 @@ struct SquircleButton: View {
                     .background(emphasized ? Look.orange : Look.wash)
                     .clipShape(RoundedRectangle(cornerRadius: Look.radius, style: .continuous))
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(LaskoFont.bodyMedium(12))
                     .foregroundColor(Look.ink)
                     .multilineTextAlignment(.center)
             }
@@ -157,18 +160,18 @@ struct ScreenHeader: View {
         HStack {
             if let back {
                 Button("Back", action: back)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(LaskoFont.bodyMedium(16))
                     .foregroundColor(Look.deep)
                     .frame(minWidth: 56, alignment: .leading)
             }
             Spacer()
             Text(title)
-                .font(.system(size: 17, weight: .semibold))
+                .font(LaskoFont.button(17))
                 .foregroundColor(Look.ink)
             Spacer()
             if let trailing, let trailingAction {
                 Button(trailing, action: trailingAction)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(LaskoFont.bodyMedium(16))
                     .foregroundColor(Look.deep)
                     .frame(minWidth: 56, alignment: .trailing)
             } else if back != nil {
@@ -206,15 +209,11 @@ struct TabScreenHeader<Trailing: View>: View {
 
 struct FeedHeaderBrand: View {
     var body: some View {
-        HStack(spacing: 10) {
-            Image("LaskoFullLogo")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 40, height: 40)
-            Text("LASKO")
-                .font(Look.tabTitleFont)
-                .foregroundColor(Look.ink)
-        }
+        Image("LaskoHorizontalLight")
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(height: 28)
+            .accessibilityLabel("LASKO")
     }
 }
 
@@ -236,12 +235,12 @@ struct RowButton: View {
                         .frame(width: 24)
                 }
                 Text(title)
-                    .font(.system(size: 16))
+                    .font(LaskoFont.body(16))
                     .foregroundColor(destructive ? Look.down : Look.ink)
                 Spacer()
                 if let value {
                     Text(value)
-                        .font(.system(size: 15))
+                        .font(LaskoFont.body(15))
                         .foregroundColor(Look.secondary)
                 }
                 Image(systemName: "chevron.right")
@@ -252,7 +251,9 @@ struct RowButton: View {
             .padding(.vertical, 14)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(accessibilityId ?? "")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(accessibilityId ?? "row.\(title)")
     }
 }
 
@@ -260,8 +261,8 @@ struct Chip: View {
     let text: String
     var filled: Bool = false
     var body: some View {
-        Text(text)
-            .font(.system(size: 12, weight: .semibold))
+            Text(text)
+            .font(LaskoFont.button(12))
             .foregroundColor(filled ? .white : Look.deep)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -274,7 +275,7 @@ struct ToastBanner: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 14, weight: .medium))
+            .font(LaskoFont.bodyMedium(14))
             .foregroundColor(.white)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -289,7 +290,7 @@ struct AvatarView: View {
     var size: CGFloat = 40
     var body: some View {
         Text(lookInitials(name))
-            .font(.system(size: size * 0.36, weight: .semibold))
+            .font(LaskoFont.button(size * 0.36))
             .foregroundColor(.white)
             .frame(width: size, height: size)
             .background(lookAvatarColor(name))

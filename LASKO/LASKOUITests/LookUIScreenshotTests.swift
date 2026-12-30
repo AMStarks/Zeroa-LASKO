@@ -74,7 +74,8 @@ final class LookUIScreenshotTests: XCTestCase {
         }
 
         XCTAssertTrue(
-            app.staticTexts["LASKO"].waitForExistence(timeout: 10)
+            app.images["LASKO"].waitForExistence(timeout: 10)
+                || app.staticTexts["LASKO"].waitForExistence(timeout: 3)
                 || app.otherElements["lasko.floatingTabBar"].waitForExistence(timeout: 5)
                 || app.buttons["Home"].waitForExistence(timeout: 5),
             "Feed did not appear"
@@ -124,6 +125,34 @@ final class LookUIScreenshotTests: XCTestCase {
             || app.staticTexts["Delete Account"].waitForExistence(timeout: 3)
         saveScreenshot(named: "06-settings", in: app)
 
+        // Licences (SIL OFL for bundled fonts)
+        let licensesButton = app.descendants(matching: .any)["settings.licenses"]
+        XCTAssertTrue(licensesButton.waitForExistence(timeout: 5), "Licences row missing in Settings")
+        licensesButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        var licensesVisible =
+            app.staticTexts["Plus Jakarta Sans"].waitForExistence(timeout: 5)
+            || app.staticTexts["Open font licences"].waitForExistence(timeout: 2)
+        if !licensesVisible {
+            // Fallback: tap by visible label mid-sheet.
+            let label = app.staticTexts["Licences"]
+            if label.waitForExistence(timeout: 2) {
+                label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            licensesVisible =
+                app.staticTexts["Plus Jakarta Sans"].waitForExistence(timeout: 5)
+                || app.staticTexts["Open font licences"].waitForExistence(timeout: 2)
+        }
+        if licensesVisible {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            saveScreenshot(named: "09-licenses", in: app)
+            if app.buttons["Back"].waitForExistence(timeout: 2) {
+                app.buttons["Back"].firstMatch.tap()
+            }
+        } else {
+            // Dedicated testCaptureLicensesScreen covers this path via -UI_TEST_OPEN_LICENSES.
+            print("Licences row tap did not navigate; skipping 09 in combined flow")
+        }
+
         // Delete account confirm alert
         if app.buttons["settings.deleteAccount"].waitForExistence(timeout: 3) {
             app.buttons["settings.deleteAccount"].tap()
@@ -143,6 +172,38 @@ final class LookUIScreenshotTests: XCTestCase {
         openModerationMenu(in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         saveScreenshot(named: "08-report-block-menu", in: app)
+    }
+
+
+    @MainActor
+    func testCaptureLicensesScreen() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-UI_TEST_SCREENSHOTS", "1",
+            "-UI_TEST_WELCOME_ONLY", "1",
+            "-UI_TEST_OPEN_LICENSES", "1"
+        ]
+        app.launch()
+
+        // Enter app → profile → settings (settings auto-opens licences via launch arg once presented)
+        if app.buttons["welcome.join"].waitForExistence(timeout: 10) {
+            app.buttons["welcome.join"].tap()
+        }
+        _ = app.otherElements["lasko.floatingTabBar"].waitForExistence(timeout: 8)
+            || app.buttons["Home"].waitForExistence(timeout: 3)
+        tapProfile(in: app)
+        if app.buttons["profile.settings"].waitForExistence(timeout: 4) {
+            app.buttons["profile.settings"].tap()
+        } else if app.buttons["profile.row.settings"].waitForExistence(timeout: 2) {
+            app.buttons["profile.row.settings"].tap()
+        }
+        XCTAssertTrue(
+            app.staticTexts["Plus Jakarta Sans"].waitForExistence(timeout: 8)
+                || app.staticTexts["Open font licences"].waitForExistence(timeout: 4),
+            "Licences screen did not auto-open"
+        )
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        saveScreenshot(named: "09-licenses", in: app)
     }
 
     private func openFirstPost(in app: XCUIApplication) {

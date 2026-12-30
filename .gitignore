@@ -7,3 +7,4 @@ build/
 _recovery/
 DerivedData/
 *.xcarchive
+app-store-screenshots/**/xcodebuild.log

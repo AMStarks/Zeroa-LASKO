@@ -89,14 +89,16 @@ struct LookWelcomeView: View {
             VStack(spacing: 0) {
                 Spacer()
                 VStack(spacing: 18) {
-                    Image("LaskoLogo")
+                    Image("LaskoWelcomeLockup")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: 158, height: 158)
-                        .shadow(color: Look.orange.opacity(0.3), radius: 15, y: 8)
+                        .frame(maxWidth: 240)
+                        .frame(height: 176)
+                        .shadow(color: Look.orange.opacity(0.28), radius: 15, y: 8)
+                        .accessibilityLabel("LASKO")
 
                     Text("The social home your community can actually keep.")
-                        .font(.system(size: 16, weight: .regular))
+                        .font(LaskoFont.body(16))
                         .foregroundColor(.white.opacity(0.7))
                         .tracking(0.4)
                         .multilineTextAlignment(.center)
@@ -132,14 +134,14 @@ struct LookWelcomeView: View {
                         .accessibilityIdentifier("welcome.guest")
 
                         Text("Look around with no identity. Public posts only.")
-                            .font(.system(size: 12))
+                            .font(LaskoFont.caption(12))
                             .foregroundColor(.white.opacity(0.55))
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 8)
                     }
 
                     Text("Zero tolerance for objectionable content or abusive users. Report and block tools are built into every post.")
-                        .font(.system(size: 11, weight: .regular))
+                        .font(LaskoFont.caption(11))
                         .foregroundColor(.white.opacity(0.55))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
@@ -170,7 +172,7 @@ struct LookWelcomeView: View {
                 Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
                 Text("Connected to Zeroa")
                     .foregroundColor(.green)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(LaskoFont.bodyMedium(14))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -181,7 +183,7 @@ struct LookWelcomeView: View {
                 ProgressView().tint(.orange)
                 Text("Waiting for Zeroa approval…")
                     .foregroundColor(.orange)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(LaskoFont.bodyMedium(14))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -197,7 +199,7 @@ struct LookWelcomeView: View {
                 Image(systemName: "checkmark.seal.fill").foregroundColor(.green)
                 Text("Approved")
                     .foregroundColor(.green)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(LaskoFont.bodyMedium(14))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -214,7 +216,7 @@ struct LookWelcomeView: View {
     private var telestaiFooter: some View {
         VStack(spacing: 6) {
             Text("Part of the Telestai Ecosystem")
-                .font(.system(size: 12, weight: .regular))
+                .font(LaskoFont.caption(12))
                 .foregroundColor(.white.opacity(0.6))
                 .multilineTextAlignment(.center)
             Image("TelestaiLogo")
