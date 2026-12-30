@@ -10,114 +10,144 @@ struct LASKOSettingsView: View {
 
     @State private var showBlockedUsers = false
     @State private var showGuidelines = false
+    @State private var showLicenses = false
+
+    private var openLicensesForUITest: Bool {
+        ProcessInfo.processInfo.arguments.contains("-UI_TEST_OPEN_LICENSES")
+    }
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var deleteError: String?
     @State private var showDeleteError = false
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                Color(red: 0.15, green: 0.15, blue: 0.15)
-                    .ignoresSafeArea()
+        Group {
+            if showLicenses {
+                LicensesView(onBack: { showLicenses = false })
+            } else {
+                settingsRoot
+            }
+        }
+        .onAppear {
+            if openLicensesForUITest {
+                showLicenses = true
+            }
+        }
+    }
 
-                ScrollView {
-                    VStack(spacing: 20) {
-                        // Header
-                        HStack {
-                            Text("Settings")
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundColor(.white)
+    private var settingsRoot: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScreenHeader(title: "Settings", back: { dismiss() })
 
-                            Spacer()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Preferences")
+                            .font(LaskoFont.subhead(13))
+                            .foregroundColor(Look.secondary)
 
-                            Button(action: { dismiss() }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.9))
+                        LookCard {
+                            VStack(spacing: 0) {
+                                settingsToggle(title: "Push Notifications", subtitle: "Mentions and replies", isOn: $pushEnabled)
+                                Divider().padding(.leading, 16)
+                                settingsToggle(title: "Safe Mode", subtitle: "Hide sensitive media by default", isOn: $safeMode)
+                                Divider().padding(.leading, 16)
+                                settingsToggle(title: "Auto-play Media", subtitle: "Play videos and GIFs automatically", isOn: $autoPlayMedia)
                             }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
 
-                        settingsRow(
-                            title: "Push Notifications",
-                            subtitle: "Mentions and replies",
-                            isOn: $pushEnabled
-                        )
+                        Text("Safety & Community")
+                            .font(LaskoFont.subhead(13))
+                            .foregroundColor(Look.secondary)
+                            .padding(.top, 4)
 
-                        settingsRow(
-                            title: "Safe Mode",
-                            subtitle: "Hide sensitive media by default",
-                            isOn: $safeMode
-                        )
-
-                        settingsRow(
-                            title: "Auto-play Media",
-                            subtitle: "Play videos and GIFs automatically",
-                            isOn: $autoPlayMedia
-                        )
-
-                        // Safety
-                        sectionHeader("Safety & Community")
-
-                        navigationRow(
-                            title: "Blocked Users",
-                            subtitle: "Manage accounts you have blocked",
-                            systemImage: "person.slash.fill"
-                        ) {
-                            showBlockedUsers = true
+                        LookCard {
+                            VStack(spacing: 0) {
+                                RowButton(
+                                    title: "Blocked Users",
+                                    icon: "person.slash.fill",
+                                    accessibilityId: "settings.blockedUsers"
+                                ) { showBlockedUsers = true }
+                                Divider().padding(.leading, 52)
+                                RowButton(
+                                    title: "Community Guidelines",
+                                    icon: "shield.checkered",
+                                    accessibilityId: "settings.guidelines"
+                                ) { showGuidelines = true }
+                            }
                         }
 
-                        navigationRow(
-                            title: "Community Guidelines",
-                            subtitle: "Zero tolerance for abuse and objectionable content",
-                            systemImage: "shield.checkered"
-                        ) {
-                            showGuidelines = true
-                        }
+                        Text("About")
+                            .font(LaskoFont.subhead(13))
+                            .foregroundColor(Look.secondary)
+                            .padding(.top, 4)
 
-                        // Account / Danger Zone
-                        sectionHeader("Account")
-
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Delete Account")
-                                .foregroundColor(.red)
-                                .font(.system(size: 16, weight: .semibold))
-                            Text("Remove local LASKO data and request off-chain deletion for your connected address. On-chain Telestai records cannot be erased.")
-                                .foregroundColor(.white.opacity(0.7))
-                                .font(.system(size: 13))
-                                .fixedSize(horizontal: false, vertical: true)
-
-                            Button(action: { showDeleteConfirm = true }) {
-                                HStack {
-                                    if isDeleting {
-                                        ProgressView().tint(.white)
-                                    }
-                                    Text(isDeleting ? "Deleting…" : "Delete Account")
-                                        .font(.system(size: 15, weight: .semibold))
+                        LookCard {
+                            Button {
+                                showLicenses = true
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "doc.text.fill")
+                                        .font(.system(size: 18, weight: .medium))
+                                        .foregroundColor(Look.orange)
+                                        .frame(width: 24)
+                                    Text("Licences")
+                                        .font(LaskoFont.body(16))
+                                        .foregroundColor(Look.ink)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundColor(Look.secondary.opacity(0.5))
                                 }
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 46)
-                                .background(Color.red.opacity(0.85))
-                                .cornerRadius(12)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                                .contentShape(Rectangle())
                             }
-                            .disabled(isDeleting)
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("settings.licenses")
                         }
-                        .padding(16)
-                        .background(Color.white.opacity(0.06))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(Color.red.opacity(0.35), lineWidth: 1)
-                        )
-                        .cornerRadius(14)
-                        .padding(.horizontal, 20)
 
-                        Spacer(minLength: 24)
+                        Text("Account")
+                            .font(LaskoFont.subhead(13))
+                            .foregroundColor(Look.secondary)
+                            .padding(.top, 4)
+
+                        LookCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Delete Account")
+                                    .font(LaskoFont.button(16))
+                                    .foregroundColor(Look.down)
+                                Text("Remove local LASKO data and request off-chain deletion for your connected address. On-chain Telestai records cannot be erased.")
+                                    .font(LaskoFont.caption(13))
+                                    .foregroundColor(Look.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                Button(action: { showDeleteConfirm = true }) {
+                                    HStack {
+                                        if isDeleting {
+                                            ProgressView().tint(.white)
+                                        }
+                                        Text(isDeleting ? "Deleting…" : "Delete Account")
+                                            .font(LaskoFont.button(15))
+                                    }
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 46)
+                                    .background(Look.down.opacity(0.9))
+                                    .clipShape(Capsule())
+                                }
+                                .disabled(isDeleting)
+                                .accessibilityIdentifier("settings.deleteAccount")
+                            }
+                            .padding(16)
+                        }
+
+                        Color.clear.frame(height: 40)
                     }
+                    .padding(16)
                 }
             }
+            .background(Look.canvas.ignoresSafeArea())
             .navigationBarHidden(true)
             .sheet(isPresented: $showBlockedUsers) {
                 BlockedUsersView()
@@ -164,81 +194,22 @@ struct LASKOSettingsView: View {
         }
     }
 
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundColor(.white.opacity(0.55))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.top, 4)
-    }
-
-    private func settingsRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .foregroundColor(.white)
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(subtitle)
-                        .foregroundColor(.white.opacity(0.75))
-                        .font(.system(size: 13))
-                }
-
-                Spacer()
-
-                Toggle("", isOn: isOn)
-                    .labelsHidden()
+    private func settingsToggle(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(LaskoFont.button(16))
+                    .foregroundColor(Look.ink)
+                Text(subtitle)
+                    .font(LaskoFont.caption(13))
+                    .foregroundColor(Look.secondary)
             }
+            Spacer()
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .tint(Look.orange)
         }
         .padding(16)
-        .background(Color.white.opacity(0.06))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.white.opacity(0.1), lineWidth: 1)
-        )
-        .cornerRadius(14)
-        .padding(.horizontal, 20)
-    }
-
-    private func navigationRow(
-        title: String,
-        subtitle: String,
-        systemImage: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .foregroundColor(Color(red: 1.0, green: 0.6, blue: 0.0))
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: 24)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .foregroundColor(.white)
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(subtitle)
-                        .foregroundColor(.white.opacity(0.75))
-                        .font(.system(size: 13))
-                        .multilineTextAlignment(.leading)
-                }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .foregroundColor(.white.opacity(0.4))
-            }
-            .padding(16)
-            .background(Color.white.opacity(0.06))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(Color.white.opacity(0.1), lineWidth: 1)
-            )
-            .cornerRadius(14)
-        }
-        .buttonStyle(PlainButtonStyle())
-        .padding(.horizontal, 20)
     }
 }
 
@@ -246,41 +217,31 @@ struct CommunityGuidelinesView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ZStack {
-            Color(red: 0.15, green: 0.15, blue: 0.15)
-                .ignoresSafeArea()
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Community Guidelines", back: { dismiss() })
 
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("Community Guidelines")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(.white)
-                    Spacer()
-                    Button(action: { dismiss() }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.9))
-                    }
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("LASKO has zero tolerance for objectionable content and abusive users.")
+                        .font(LaskoFont.button(15))
+                        .foregroundColor(Look.ink)
+
+                    Text("""
+                    • Do not post spam, harassment, hate speech, or illegal content.
+                    • Use Report on any post or comment to flag abuse — reported content is hidden for you immediately.
+                    • Use Block User to stop seeing someone’s posts and comments.
+                    • Manage blocks in Settings → Blocked Users.
+                    • Violations may result in removal from the LASKO / Halo network.
+                    """)
+                        .font(LaskoFont.body(14))
+                        .foregroundColor(Look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Spacer(minLength: 24)
                 }
-
-                Text("LASKO has zero tolerance for objectionable content and abusive users.")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white)
-
-                Text("""
-                • Do not post spam, harassment, hate speech, or illegal content.
-                • Use Report on any post or comment to flag abuse — reported content is hidden for you immediately.
-                • Use Block User to stop seeing someone’s posts and comments.
-                • Manage blocks in Settings → Blocked Users.
-                • Violations may result in removal from the LASKO / Halo network.
-                """)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.8))
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer()
+                .padding(20)
             }
-            .padding(20)
         }
+        .background(Look.canvas.ignoresSafeArea())
     }
 }

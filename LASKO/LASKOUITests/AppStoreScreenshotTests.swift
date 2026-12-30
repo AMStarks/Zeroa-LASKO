@@ -39,38 +39,34 @@ final class AppStoreScreenshotTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.staticTexts["Decentralized Social Media"].waitForExistence(timeout: 15)
-                || app.buttons["Get Started"].waitForExistence(timeout: 5)
-                || app.buttons["Log in via Zeroa"].waitForExistence(timeout: 5),
+            app.staticTexts["The social home your community can actually keep."].waitForExistence(timeout: 15)
+                || app.buttons["Join as me"].waitForExistence(timeout: 5)
+                || app.buttons["welcome.join"].waitForExistence(timeout: 5),
             "Welcome screen did not appear"
         )
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         saveScreenshot(named: "01-welcome", in: app)
 
-        if app.buttons["Get Started"].waitForExistence(timeout: 4) {
-            app.buttons["Get Started"].firstMatch.tap()
+        if app.buttons["welcome.join"].waitForExistence(timeout: 4) {
+            app.buttons["welcome.join"].firstMatch.tap()
+        } else if app.buttons["Join as me"].waitForExistence(timeout: 2) {
+            app.buttons["Join as me"].firstMatch.tap()
         }
 
         RunLoop.current.run(until: Date().addingTimeInterval(1.2))
         saveScreenshot(named: "02-feed", in: app)
 
-        openSideMenu(in: app)
+        // Profile replaces the old side menu for Settings / gated entries.
+        if app.buttons["Profile"].waitForExistence(timeout: 3) {
+            app.buttons["Profile"].tap()
+        } else if app.buttons["bottomNav.profile"].waitForExistence(timeout: 2) {
+            app.buttons["bottomNav.profile"].tap()
+        }
         RunLoop.current.run(until: Date().addingTimeInterval(0.7))
-        // Assert gated features are not visible in the menu.
-        XCTAssertFalse(app.staticTexts["Subscription"].exists, "Subscription must stay gated off for 1.0")
-        XCTAssertFalse(app.staticTexts["FluxDrive Storage"].exists, "FluxDrive must stay gated off for 1.0")
-        saveScreenshot(named: "03-side-menu", in: app)
-    }
-
-    private func openSideMenu(in app: XCUIApplication) {
-        if app.buttons["line.3.horizontal"].waitForExistence(timeout: 3) {
-            app.buttons["line.3.horizontal"].firstMatch.tap()
-            return
-        }
-        let frame = app.windows.firstMatch.frame
-        if frame.width > 0 {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.08)).tap()
-        }
+        XCTAssertFalse(app.staticTexts["Subscription"].exists, "Subscription must stay gated off for 1.0.1")
+        XCTAssertFalse(app.staticTexts["FluxDrive Storage"].exists, "FluxDrive must stay gated off for 1.0.1")
+        XCTAssertFalse(app.buttons["Channels"].exists, "Channels must stay gated off for 1.0.1")
+        saveScreenshot(named: "03-profile", in: app)
     }
 
     private func saveScreenshot(named name: String, in app: XCUIApplication) {

@@ -39,7 +39,7 @@ struct ModernPostComposerView: View {
                         Spacer()
                         Button("Drafts") {}
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundColor(Color.blue)
+                            .foregroundColor(Look.deep)
                         Spacer()
                         Button("Post") {
                             Task {
@@ -55,9 +55,10 @@ struct ModernPostComposerView: View {
                         .padding(.horizontal, 18)
                         .padding(.vertical, 8)
                         .background(
-                            Capsule().fill(plainDisabled ? Color.blue.opacity(0.35) : Color.blue)
+                            Capsule().fill(plainDisabled ? Look.orange.opacity(0.35) : Look.orange)
                         )
                         .disabled(plainDisabled)
+                        .accessibilityIdentifier("composer.post")
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)

@@ -13,14 +13,17 @@ struct LASKOApp: App {
                 .environmentObject(authUIState)
                 // Re-enabled deep link callback and foreground listeners
                 .onOpenURL { url in
-                    // Expecting: lasko://auth/callback
+                    // Expecting: lasko://auth/callback[?status=approved|declined]
                     guard url.scheme?.lowercased() == "lasko" else { return }
                     if url.host?.lowercased() == "auth", url.path.lowercased().contains("callback") {
-                        // Consume any pending response and update UI
-                        laskoService.checkForAuthResponse()
+                        laskoService.handleAuthCallbackURL(url)
                         if laskoService.isAuthenticatedWithZeroa {
                             DispatchQueue.main.async {
                                 authUIState.step = .approved
+                            }
+                        } else if LASKOAuthValidation.callbackStatus(from: url) == "declined" {
+                            DispatchQueue.main.async {
+                                authUIState.step = .idle
                             }
                         }
                     }

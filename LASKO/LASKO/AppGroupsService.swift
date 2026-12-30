@@ -46,17 +46,15 @@ class AppGroupsService {
     func storeLASKOAuthRequest(_ request: LASKOAuthRequest) {
         let nonce = UUID().uuidString
         let issuedAt = Date().timeIntervalSince1970
-        let expiresAt = issuedAt + 300
-        var requestData: [String: Any] = [
-            "appName": request.appName,
-            "appId": request.appId,
-            "permissions": request.permissions,
-            "callbackURL": request.callbackURL,
-            "timestamp": issuedAt,
-            "nonce": nonce,
-            "expiresAt": expiresAt
-        ]
-        if let username = request.username { requestData["username"] = username }
+        let requestData = LASKOAuthValidation.makeRequestPayload(
+            appName: request.appName,
+            appId: request.appId,
+            permissions: request.permissions,
+            callbackURL: request.callbackURL,
+            username: request.username,
+            nonce: nonce,
+            issuedAt: issuedAt
+        )
         
         // Write to App Groups (write full dict first, then nonce/timestamp)
         if let defaults = sharedDefaults {
@@ -101,37 +99,18 @@ class AppGroupsService {
         }
         if let requestData = sharedDefaults?.dictionary(forKey: "lasko_auth_request") {
             print("📦 LASKO: Found request data in App Groups: \(requestData)")
-            
-            guard let appName = requestData["appName"] as? String,
-                  let appId = requestData["appId"] as? String,
-                  let permissions = requestData["permissions"] as? [String],
-                  let callbackURL = requestData["callbackURL"] as? String else {
-                print("❌ LASKO: Invalid LASKO auth request data from App Groups")
+            guard let request = LASKOAuthValidation.parseRequest(requestData) else {
+                if let exp = requestData["expiresAt"] as? Double,
+                   Date().timeIntervalSince1970 > exp {
+                    print("❌ LASKO: LASKO auth request expired")
+                    clearAuthRequest()
+                } else {
+                    print("❌ LASKO: Invalid LASKO auth request data from App Groups")
+                }
                 return nil
             }
-            
-            // whitelist callback
-            guard isAllowedCallback(callbackURL) else {
-                print("❌ LASKO: Disallowed callback URL: \(callbackURL)")
-                return nil
-            }
-            // TTL
-            let now = Date().timeIntervalSince1970
-            if let exp = requestData["expiresAt"] as? Double, now > exp {
-                print("❌ LASKO: LASKO auth request expired")
-                clearAuthRequest()
-                return nil
-            }
-
-            print("📥 LASKO: Retrieved LASKO auth request from App Groups: \(appName)")
-            return LASKOAuthRequest(
-                appName: appName,
-                appId: appId,
-                permissions: permissions,
-                callbackURL: callbackURL,
-                username: requestData["username"] as? String,
-                nonce: requestData["nonce"] as? String
-            )
+            print("📥 LASKO: Retrieved LASKO auth request from App Groups: \(request.appName)")
+            return request
         }
         
         print("❌ LASKO: No LASKO auth request found in App Groups")
@@ -177,32 +156,18 @@ class AppGroupsService {
         // First try App Groups
         if let defaults = sharedDefaults { defaults.synchronize() }
         if let responseData = sharedDefaults?.dictionary(forKey: "lasko_auth_response") {
-            guard let tlsAddress = responseData["tlsAddress"] as? String,
-                  let sessionToken = responseData["sessionToken"] as? String,
-                  let signature = responseData["signature"] as? String,
-                  let timestamp = responseData["timestamp"] as? Int64,
-                  let expiresAt = responseData["expiresAt"] as? Int64,
-                  let permissions = responseData["permissions"] as? [String] else {
-                print("❌ LASKO: Invalid LASKO auth response data from App Groups")
-                return nil
-            }
-            // TTL enforcement for responses
-            let now = Int64(Date().timeIntervalSince1970)
-            if now > expiresAt {
+            switch LASKOAuthValidation.parseResponse(responseData) {
+            case .success(let session):
+                print("📥 LASKO: Retrieved LASKO auth response from App Groups for: \(session.tlsAddress.redactedAddress())")
+                return session
+            case .failure(.expired):
                 print("❌ LASKO: LASKO auth response expired - clearing")
                 clearAuthResponse()
                 return nil
+            case .failure(let error):
+                print("❌ LASKO: Invalid LASKO auth response (\(error))")
+                return nil
             }
-            
-            print("📥 LASKO: Retrieved LASKO auth response from App Groups for: \(tlsAddress.redactedAddress())")
-            return LASKOAuthSession(
-                tlsAddress: tlsAddress,
-                sessionToken: sessionToken,
-                signature: signature,
-                timestamp: timestamp,
-                expiresAt: expiresAt,
-                permissions: permissions
-            )
         }
         
         return nil
@@ -212,6 +177,9 @@ class AppGroupsService {
     
     func clearAuthRequest() {
         sharedDefaults?.removeObject(forKey: "lasko_auth_request")
+        sharedDefaults?.removeObject(forKey: "lasko_auth_request_nonce")
+        sharedDefaults?.removeObject(forKey: "lasko_auth_request_timestamp")
+        sharedDefaults?.synchronize()
         print("🧹 LASKO: Cleared LASKO auth request")
     }
     
@@ -321,8 +289,7 @@ class AppGroupsService {
     }
 
     private func isAllowedCallback(_ urlString: String) -> Bool {
-        guard let url = URL(string: urlString) else { return false }
-        return url.scheme?.lowercased() == "lasko" && url.host?.lowercased() == "auth" && url.path == "/callback"
+        LASKOAuthValidation.isAllowedCallback(urlString)
     }
     
     // MARK: - Status Checking

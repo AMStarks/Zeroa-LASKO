@@ -1,235 +1,68 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var showingFeed = false
-    @State private var showingProfile = false
     @EnvironmentObject var laskoService: LASKOService
     @EnvironmentObject private var authUIState: AuthUIState
+    @StateObject private var shell = LookShellState()
     @State private var showApprovalSheet = false
-    @StateObject private var themeManager = LASKThemeManager.shared
-    
+
+    /// Demo / screenshot mode can auto-enter the feed; welcome-only arg keeps the landing screen.
+    private var welcomeOnlyForScreenshots: Bool {
+        ProcessInfo.processInfo.arguments.contains("-UI_TEST_WELCOME_ONLY")
+    }
+
     var body: some View {
-        NavigationView {
-            ZStack {
-                // Force dark mode background for welcome screen
-                Color(red: 0.15, green: 0.15, blue: 0.15) // Charcoal background
-                    .ignoresSafeArea()
-
-                VStack(spacing: 0) {
-                    // Modern header with gradient
-                    VStack(spacing: 20) {
-                        // Logo section with modern design
-                        VStack(spacing: 20) {
-                            // LASKO Logo
-                            Image("LaskoLogo")
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(width: 158.7, height: 158.7)
-                                .shadow(color: Color(red: 1.0, green: 0.6, blue: 0.0).opacity(0.3), radius: 15, x: 0, y: 8)
-                        }
-                        
-                        // Modern tagline (thinner) - force white text
-                        Text("Decentralized Social Media")
-                            .font(.system(size: 16, weight: .regular, design: .default))
-                            .foregroundColor(.white.opacity(0.7)) // Force white with opacity
-                            .tracking(0.4)
-                        
-                        // Authentication status
-                        if laskoService.isAuthenticatedWithZeroa {
-                            HStack {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.green)
-                                Text("Connected to Zeroa")
-                                    .foregroundColor(.green)
-                                    .font(.system(size: 14, weight: .medium))
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Color.green.opacity(0.2))
-                            .cornerRadius(20)
-                        } else if authUIState.step == .waiting {
-                            HStack {
-                                ProgressView()
-                                    .tint(.orange)
-                                Text("Waiting for Zeroa approval…")
-                                    .foregroundColor(.orange)
-                                    .font(.system(size: 14, weight: .medium))
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Color.orange.opacity(0.2))
-                            .cornerRadius(20)
-                            .onAppear {
-                                // Poll for response while waiting
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                                    laskoService.checkForAuthResponse()
-                                }
-                            }
-                        } else if authUIState.step == .approved {
-                            HStack {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .foregroundColor(.green)
-                                Text("Approved")
-                                    .foregroundColor(.green)
-                                    .font(.system(size: 14, weight: .medium))
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Color.green.opacity(0.2))
-                            .cornerRadius(20)
-                            .onAppear {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                                    showingFeed = true
-                                }
-                            }
+        ZStack(alignment: .bottom) {
+            if shell.hasEnteredApp {
+                DashboardHost()
+                    .environmentObject(shell)
+                    .transition(.opacity)
+            } else {
+                LookWelcomeView(
+                    showApprovalSheet: $showApprovalSheet,
+                    onEnterAuthenticated: {
+                        shell.enterAsMember()
+                    },
+                    onEnterGuest: {
+                        shell.enterAsGuest()
+                        if LASKOService.isScreenshotDemoMode {
+                            laskoService.loadMockData()
                         } else {
-                            HStack {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundColor(.orange)
-                                Text("Not connected to Zeroa")
-                                    .foregroundColor(.orange)
-                                    .font(.system(size: 14, weight: .medium))
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Color(red: 0.1, green: 0.1, blue: 0.1).opacity(0.8)) // Force dark background
-                            .cornerRadius(20)
-                            .onTapGesture {
-                                showApprovalSheet = true
-                            }
+                            Task { await laskoService.fetchPosts() }
                         }
                     }
-                    .padding(.top, 60)
-                    .offset(y: -24)
-                    
-                    // Modern feature cards with glassmorphism - force dark mode colors
-                    VStack(spacing: 16) {
-                        ModernFeatureCard(
-                            icon: "message.circle.fill",
-                            title: "Decentralized Posts",
-                            description: "Your content, your control",
-                            gradient: [Color(red: 1.0, green: 0.6, blue: 0.0), Color(red: 1.0, green: 0.4, blue: 0.0)]
-                        )
-                        
-                        ModernFeatureCard(
-                            icon: "shield.checkered",
-                            title: "Privacy First",
-                            description: "No algorithms, no tracking",
-                            gradient: [Color(red: 0.2, green: 0.8, blue: 0.6), Color(red: 0.1, green: 0.6, blue: 0.4)]
-                        )
-                        
-                        ModernFeatureCard(
-                            icon: "link.circle.fill",
-                            title: "Blockchain Powered",
-                            description: "Built on Telestai network",
-                            gradient: [Color(red: 0.6, green: 0.4, blue: 1.0), Color(red: 0.4, green: 0.2, blue: 0.8)]
-                        )
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 12)
-                    .offset(y: -24)
-                    
-                    // Action + footer directly under feature cards
-                    VStack(spacing: 12) {
-                        // Primary action button
-                        Button(action: {
-                            print("Get Started button tapped")
-                            if laskoService.isAuthenticatedWithZeroa {
-                                showingFeed = true
-                            } else {
-                                // Always start explicit connect flow and store request
-                                DispatchQueue.main.async {
-                                    authUIState.step = .waiting
-                                    showApprovalSheet = true
-                                }
-                                laskoService.requestZeroaAuthentication()
-                            }
-                        }) {
-                            HStack(spacing: 12) {
-                                Image(systemName: laskoService.isAuthenticatedWithZeroa ? "arrow.right.circle.fill" : (authUIState.step == .waiting ? "hourglass.circle.fill" : "lock.circle.fill"))
-                                    .font(.system(size: 20, weight: .semibold))
-                                
-                            Text(laskoService.isAuthenticatedWithZeroa ? "Get Started" : (authUIState.step == .waiting ? "Waiting for Zeroa…" : "Log in via Zeroa"))
-                                    .font(.system(size: 18, weight: .semibold, design: .default))
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .background(
-                                LinearGradient(
-                                    colors: [
-                                        Color(red: 1.0, green: 0.6, blue: 0.0),
-                                        Color(red: 1.0, green: 0.4, blue: 0.0)
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .cornerRadius(16)
-                            .shadow(color: Color(red: 1.0, green: 0.6, blue: 0.0).opacity(0.3), radius: 10, x: 0, y: 5)
-                        }
-                        .disabled(authUIState.step == .waiting)
-                        
-                        // Telestai footer - force white text
-                        VStack(spacing: 6) {
-                            Text("Zero tolerance for objectionable content or abusive users. Report and block tools are built into every post.")
-                                .font(.system(size: 11, weight: .regular))
-                                .foregroundColor(.white.opacity(0.55))
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 8)
-
-                            Text("Part of the Telestai Ecosystem")
-                                .font(.system(size: 12, weight: .regular))
-                                .foregroundColor(.white.opacity(0.6)) // Force white with opacity
-                                .multilineTextAlignment(.center)
-                            Image("TelestaiLogo")
-                                .resizable()
-                                .renderingMode(.original)
-                                .aspectRatio(contentMode: .fit)
-                                .frame(width: 30, height: 30)
-                                .opacity(0.95)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
-                        .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 40)
-                }
+                )
+                .transition(.opacity)
             }
-            .navigationBarHidden(true)
-            .background(
-                NavigationLink(destination: ModernFeedView()
-                        .navigationTitle("LASKO Feed")
-                    .navigationBarTitleDisplayMode(.large), isActive: $showingFeed) {
-                    EmptyView()
-                }
-            )
-            .background(
-                NavigationLink(destination: ModernProfileView()
-                        .navigationTitle("Profile")
-                    .navigationBarTitleDisplayMode(.large), isActive: $showingProfile) {
-                    EmptyView()
-                }
-            )
+
+            if let toast = shell.toast {
+                ToastBanner(text: toast)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(2)
+            }
         }
+        .animation(.easeInOut(duration: 0.25), value: shell.hasEnteredApp)
+        .preferredColorScheme(.light)
+        .environmentObject(shell)
         .onAppear {
-            // If Zeroa isn't installed/running and button is tapped, the request will be stored.
-            // No auto-connect here to ensure the user sees the prompt.
-            // Screenshot demo stays on welcome until the UI test taps Get Started.
+            // Screenshot demo: stay on welcome unless the UI test taps Join / Guest.
+            // (Zeroa Look used a separate WELCOME_ONLY flag for the same reason.)
+            if LASKOService.isScreenshotDemoMode && !welcomeOnlyForScreenshots {
+                // Leave hasEnteredApp false so 01-welcome can be captured first.
+            }
         }
         .onChange(of: laskoService.isAuthenticatedWithZeroa, initial: false) { _, isAuthed in
             if isAuthed {
-                // When auth completes, mark approved and navigate to the feed
                 DispatchQueue.main.async {
                     authUIState.step = .approved
-                    showingFeed = true
+                    if !welcomeOnlyForScreenshots {
+                        shell.enterAsMember()
+                    }
                 }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .laskoDidDeleteAccount)) { _ in
-            showingFeed = false
-            showingProfile = false
+            shell.leaveToWelcome()
             authUIState.step = .idle
         }
         .sheet(isPresented: $showApprovalSheet) {
@@ -240,543 +73,171 @@ struct ContentView: View {
     }
 }
 
-// Modern feature card with glassmorphism effect
-struct ModernFeatureCard: View {
-    let icon: String
-    let title: String
-    let description: String
-    let gradient: [Color]
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            // Icon with gradient background
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: gradient,
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 28, height: 28)
-                    .shadow(color: gradient[0].opacity(0.25), radius: 6, x: 0, y: 3)
-                
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
-            }
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 16, weight: .semibold, design: .default))
-                    .foregroundColor(.white)
-                
-                Text(description)
-                    .font(.system(size: 13, weight: .medium, design: .default))
-                    .foregroundColor(.white.opacity(0.7))
-            }
-            
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 56)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.white.opacity(0.05))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(Color.white.opacity(0.1), lineWidth: 1)
-                )
-        )
-        .shadow(color: .black.opacity(0.08), radius: 6, x: 0, y: 3)
-    }
-}
+// MARK: - Welcome (Look)
 
-// Modern feed view inspired by X, Nostr, and Mastodon
-struct ModernFeedView: View {
+struct LookWelcomeView: View {
     @EnvironmentObject var laskoService: LASKOService
     @EnvironmentObject private var authUIState: AuthUIState
-    @ObservedObject private var moderation = LASKOModerationStore.shared
-    @State private var showingPostComposer = false
-    @State private var selectedPost: Post?
-    @State private var promotedCommentInComments: Post? = nil
-    @State private var showFluxDriveSheet = false
-    @State private var showSubscriptionSheet = false
-    @State private var showSettingsSheet = false
-    @State private var showSupportSheet = false
-    @State private var showSideMenu = false
-    @State private var toastMessage: String?
+    @Binding var showApprovalSheet: Bool
+    var onEnterAuthenticated: () -> Void
+    var onEnterGuest: () -> Void
 
-    private var visiblePosts: [Post] {
-        moderation.visiblePosts(from: laskoService.posts)
-    }
-    
     var body: some View {
         ZStack {
-            // Theme-aware background
-            LASKDesignSystem.Colors.background
-                .ignoresSafeArea()
-            
+            Look.welcomeCharcoal.ignoresSafeArea()
+
             VStack(spacing: 0) {
-                // Header with logo, profile and menu
-                HStack {
-                    // Profile image (36x36) - top left
-                    NavigationLink(destination: ModernProfileView()) {
-                        Image(systemName: "person.circle.fill")
-                            .font(.system(size: 36))
-                            .foregroundColor(LASKDesignSystem.Colors.primary)
-                    }
-                    
-                    Spacer()
-                    
-                    // Logo (36x36) - center top (SVG)
-                    Image("LaskoFullLogo")
-                        .renderingMode(.original)
+                Spacer()
+                VStack(spacing: 18) {
+                    Image("LaskoWelcomeLockup")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: 36, height: 36)
-                        
-                    Spacer()
-                        
-                    // Hamburger menu (top right) - opens slide-out menu
-                    Button(action: { withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = true } }) {
-                        Image(systemName: "line.3.horizontal")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundColor(LASKDesignSystem.Colors.text)
-                    }
+                        .frame(maxWidth: 240)
+                        .frame(height: 176)
+                        .shadow(color: Look.orange.opacity(0.28), radius: 15, y: 8)
+                        .accessibilityLabel("LASKO")
+
+                    Text("The social home your community can actually keep.")
+                        .font(LaskoFont.body(16))
+                        .foregroundColor(.white.opacity(0.7))
+                        .tracking(0.4)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+                        .accessibilityIdentifier("welcome.tagline")
+
+                    authStatusBadge
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 20)
-                .sheet(isPresented: $showFluxDriveSheet) {
-                    if LASKOFeatureFlags.fluxDriveEnabled { FluxDriveView() }
-                }
-                .sheet(isPresented: $showSubscriptionSheet) {
-                    if LASKOFeatureFlags.subscriptionEnabled { SubscriptionSheetView() }
-                }
-                .sheet(isPresented: $showSettingsSheet) {
-                    LASKOSettingsView()
-                        .environmentObject(laskoService)
-                        .environmentObject(authUIState)
-                }
-                .sheet(isPresented: $showSupportSheet) { LASKOSupportView() }
-                
-                // Posts feed
-                if laskoService.isLoading {
-                    Spacer()
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: LASKDesignSystem.Colors.primary))
-                        .scaleEffect(1.5)
-                    Spacer()
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(visiblePosts) { post in
-                                ModernPostCard(post: post) {
-                                    selectedPost = post
-                                }
-                                .background(
-                                    NavigationLink(isActive: Binding(
-                                        get: { selectedPost?.id == post.id },
-                                        set: { active in 
-                                            if !active { 
-                                                selectedPost = nil
-                                                promotedCommentInComments = nil
-                                            }
-                                        }
-                                    )) {
-                                        CommentsView(postId: post.id, sequentialCode: post.id)
-                                            .navigationTitle("Comments")
-                                            .navigationBarTitleDisplayMode(.inline)
-                                            .environmentObject(laskoService)
-                                    } label: { EmptyView() }
-                                    .hidden()
-                                )
-                            }
-                        }
-                        .padding(.bottom, 100) // Extra padding for floating button
-                    }
-                    .refreshable {
-                        if LASKOService.isScreenshotDemoMode {
-                            laskoService.loadMockData()
+                Spacer()
+
+                VStack(spacing: 12) {
+                    FillButton(
+                        title: joinButtonTitle,
+                        isLoading: authUIState.step == .waiting
+                    ) {
+                        if laskoService.isAuthenticatedWithZeroa || LASKOService.isScreenshotDemoMode {
+                            onEnterAuthenticated()
                         } else {
-                            await laskoService.fetchPosts()
+                            DispatchQueue.main.async {
+                                authUIState.step = .waiting
+                                showApprovalSheet = true
+                            }
+                            laskoService.requestZeroaAuthentication()
                         }
                     }
-                    // If unauthenticated, show a small inline banner but still show feed
-                    if !laskoService.isAuthenticatedWithZeroa {
-                        HStack(spacing: 10) {
-                            Image(systemName: "link.circle.fill").foregroundColor(.orange)
-                            Text("Connect to Zeroa to post and comment")
-                                .foregroundColor(.white)
-                                .font(.system(size: 14, weight: .medium))
-                            Spacer()
-                            Button("Connect") { laskoService.requestZeroaAuthentication() }
-                                .foregroundColor(.orange)
+                    .accessibilityIdentifier("welcome.join")
+                    .disabled(authUIState.step == .waiting)
+
+                    if LASKOFeatureFlags.guestBrowseEnabled {
+                        WelcomeOutlineButton(title: "Guest") {
+                            onEnterGuest()
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(Color.white.opacity(0.06))
-                        .cornerRadius(12)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 6)
+                        .accessibilityIdentifier("welcome.guest")
+
+                        Text("Look around with no identity. Public posts only.")
+                            .font(LaskoFont.caption(12))
+                            .foregroundColor(.white.opacity(0.55))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 8)
                     }
-                }
-            }
-            
-            // Slide-out side menu overlay
-            if showSideMenu {
-                // Dimmed backdrop
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-                    .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false } }
-                // Panel
-                LASKOSideMenuView(close: {
-                    withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
-                }, openFluxDrive: {
-                    guard LASKOFeatureFlags.fluxDriveEnabled else { return }
-                    withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
-                    showFluxDriveSheet = true
-                }, openSubscription: {
-                    guard LASKOFeatureFlags.subscriptionEnabled else { return }
-                    withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
-                    showSubscriptionSheet = true
-                }, openSettings: {
-                    withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
-                    showSettingsSheet = true
-                }, openSupport: {
-                    withAnimation(.easeInOut(duration: 0.25)) { showSideMenu = false }
-                    showSupportSheet = true
-                })
-                .transition(.move(edge: .trailing))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            }
 
-            // Floating create post button (only show if authenticated)
-            if laskoService.isAuthenticatedWithZeroa {
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        Button(action: {
-                            showingPostComposer = true
-                        }) {
-                            Image(systemName: "pencil.and.outline")
-                                .font(.system(size: 24, weight: .bold))
-                                .foregroundColor(.white)
-                                .frame(width: 60, height: 60)
-                                .background(
-                                    Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [
-                                                    Color(red: 1.0, green: 0.6, blue: 0.0),
-                                                    Color(red: 1.0, green: 0.4, blue: 0.0)
-                                                ],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                )
-                                .shadow(color: Color(red: 1.0, green: 0.6, blue: 0.0).opacity(0.4), radius: 12, x: 0, y: 4)
-                        }
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 20)
-                    }
-                }
-            }
-        }
-        .navigationBarHidden(true)
-        .sheet(isPresented: $showingPostComposer) {
-            ModernPostComposerView()
-        }
-        .overlay(alignment: .top) {
-            if let toastMessage {
-                Text(toastMessage)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Color.black.opacity(0.85))
-                    .cornerRadius(12)
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .laskoModerationToast)) { note in
-            guard let message = note.userInfo?["message"] as? String else { return }
-            withAnimation { toastMessage = message }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
-                withAnimation { toastMessage = nil }
-            }
-        }
-        .onAppear {
-            if LASKOService.isScreenshotDemoMode {
-                laskoService.loadMockData()
-            } else {
-                Task {
-                    await laskoService.fetchPosts()
-                }
-            }
-        }
-    }
-}
-
-// Modern post card design inspired by X, Nostr, and Mastodon
-struct ModernPostCard: View {
-    let post: Post
-    let onTap: () -> Void
-    @EnvironmentObject var laskoService: LASKOService
-    @ObservedObject private var moderation = LASKOModerationStore.shared
-    @State private var isCommented: Bool = false
-    @State private var isAnnounced: Bool = false
-    @State private var isLiked: Bool = false
-    @State private var likesCount: Int = 0
-    @State private var showReplies: Bool = false
-    @State private var inlineReplyText: String = ""
-    
-    var body: some View {
-        Button(action: onTap) {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Post header
-                    HStack(spacing: 12) {
-                        // User avatar (URL-backed if present)
-                        if let urlStr = post.avatarURL, let url = URL(string: urlStr) {
-                            AsyncImage(url: url) { img in
-                                img.resizable().scaledToFill()
-                            } placeholder: {
-                                                            Circle()
-                                .fill(LASKDesignSystem.Colors.cardBackground.opacity(0.3))
-                            }
-                            .frame(width: 29, height: 29)
-                            .clipShape(Circle())
-                        } else {
-                            ZStack {
-                                Circle()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [
-                                                Color(red: 1.0, green: 0.6, blue: 0.0),
-                                                Color(red: 1.0, green: 0.4, blue: 0.0)
-                                            ],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                    .frame(width: 29, height: 29)
-                                Text(String(post.author.prefix(1)))
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(.white)
-                            }
-                        }
-                        
-                        // Username and time inline to the right
-                        HStack(spacing: 8) {
-                            Text(laskoService.getDisplayName(for: post.author))
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(LASKDesignSystem.Colors.text)
-                                .onAppear {
-                                    print("🔍 UI: Displaying username for post \(post.id): \(laskoService.getDisplayName(for: post.author)) (author: \(post.author))")
-                                }
-                            Text(timeAgoString(from: post.timestamp))
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                        }
-                        
-                        Spacer()
-                        
-                        // Rank icon based on user rank
-                        if let rankImageName = getRankImageName(for: post.userRank) {
-                            Image(systemName: rankImageName)
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundColor(Color(red: 1.0, green: 0.6, blue: 0.0)) // Orange theme color
-                                .shadow(color: Color(red: 1.0, green: 0.6, blue: 0.0).opacity(0.6), radius: 8, x: 0, y: 0)
-                        }
-                    }
-                    
-                                            // Post content
-                        Text(post.content)
-                            .font(.system(size: 14, weight: .regular))
-                            .foregroundColor(LASKDesignSystem.Colors.text)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                    
-                    // Post actions (evenly spaced across the card) - WITHOUT THREE DOTS
-                    HStack(spacing: 0) {
-                        // Message (comment) first
-                        Button(action: {
-                            isCommented.toggle()
-                            withAnimation { showReplies.toggle() }
-                            // Prefetch comments regardless of displayed count
-                            Task { await laskoService.fetchComments(forSequentialCode: post.id) }
-                            if showReplies {
-                                // already fetched above; toggle visibility
-                            }
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "message")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(isCommented ? Color(red: 0.35, green: 0.75, blue: 1.0) : LASKDesignSystem.Colors.textSecondary)
-                                Text("\(post.replies)")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(isCommented ? Color(red: 0.35, green: 0.75, blue: 1.0) : LASKDesignSystem.Colors.text)
-                            }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-
-                        Spacer()
-
-                        // Broadcast (share)
-                        Button(action: { isAnnounced.toggle() }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "megaphone")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(isAnnounced ? .green : LASKDesignSystem.Colors.textSecondary)
-                                Text("0")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(isAnnounced ? .green : LASKDesignSystem.Colors.text)
-                            }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-
-                        Spacer()
-
-                        // Fire (like)
-                        Button(action: {
-                            isLiked.toggle()
-                            likesCount += isLiked ? 1 : -1
-                            Task { await LASKOService().likePost(post) }
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: isLiked ? "flame.fill" : "flame")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(isLiked ? .red : LASKDesignSystem.Colors.textSecondary)
-                                Text("\(likesCount)")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(isLiked ? .red : LASKDesignSystem.Colors.text)
-                            }
-                        }
-                        .buttonStyle(PlainButtonStyle())
-
-                        Spacer()
-                        
-                        // Telestai reward button with transient +10 TLS
-                        TelestaiRewardActionButton()
-                        
-                        Spacer()
-
-                        // Report / Block menu
-                        ContentModerationMenu(post: post, contentKind: "Post")
-                            .environmentObject(laskoService)
-                    }
-                
-                // Inline replies section
-                if showReplies {
-                    VStack(alignment: .leading, spacing: 8) {
-                        let replies = moderation.visibleReplies(
-                            from: laskoService.repliesByCode[post.id] ?? []
-                        )
-                        if !replies.isEmpty {
-                            ForEach(replies) { r in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text(laskoService.getDisplayName(for: r.author))
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundColor(LASKDesignSystem.Colors.text)
-                                        Spacer()
-                                        ContentModerationMenu(post: r, contentKind: "Comment")
-                                            .environmentObject(laskoService)
-                                        Text(timeAgoString(from: r.timestamp))
-                                            .font(.system(size: 11, weight: .regular))
-                                            .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                                    }
-                                    Text(r.content)
-                                        .font(.system(size: 14))
-                                        .foregroundColor(LASKDesignSystem.Colors.text)
-                                }
-                                .padding(10)
-                                .background(LASKDesignSystem.Colors.cardBackground.opacity(0.3))
-                                .cornerRadius(10)
-                            }
-                        } else {
-                            Text("No replies yet.")
-                                .font(.system(size: 12))
-                                .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                        }
-                        // Inline reply composer
-                        HStack(spacing: 8) {
-                            TextField("Write a reply…", text: $inlineReplyText)
-                                .textFieldStyle(.roundedBorder)
-                            Button("Reply") {
-                                let text = inlineReplyText.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guard !text.isEmpty else { return }
-                                Task {
-                                    let ok = await laskoService.createComment(content: text, parentSequentialCode: post.id)
-                                    if ok {
-                                        inlineReplyText = ""
-                                        await laskoService.fetchComments(forSequentialCode: post.id)
-                                    }
-                                }
-                            }
-                            .disabled(inlineReplyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
+                    Text("Zero tolerance for objectionable content or abusive users. Report and block tools are built into every post.")
+                        .font(LaskoFont.caption(11))
+                        .foregroundColor(.white.opacity(0.55))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 8)
                         .padding(.top, 4)
-                    }
+
+                    telestaiFooter
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 28)
+            }
+        }
+    }
+
+    private var joinButtonTitle: String {
+        if laskoService.isAuthenticatedWithZeroa || LASKOService.isScreenshotDemoMode {
+            return "Join as me"
+        }
+        if authUIState.step == .waiting {
+            return "Waiting for Zeroa…"
+        }
+        return "Join as me"
+    }
+
+    @ViewBuilder
+    private var authStatusBadge: some View {
+        if laskoService.isAuthenticatedWithZeroa || LASKOService.isScreenshotDemoMode {
+            HStack {
+                Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                Text("Connected to Zeroa")
+                    .foregroundColor(.green)
+                    .font(LaskoFont.bodyMedium(14))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.green.opacity(0.2))
+            .clipShape(Capsule())
+        } else if authUIState.step == .waiting {
+            HStack {
+                ProgressView().tint(.orange)
+                Text("Waiting for Zeroa approval…")
+                    .foregroundColor(.orange)
+                    .font(LaskoFont.bodyMedium(14))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.orange.opacity(0.2))
+            .clipShape(Capsule())
+            .onAppear {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    laskoService.checkForAuthResponse()
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(
-                Rectangle()
-                    .fill(Color.white.opacity(0.05))
-            )
+        } else if authUIState.step == .approved {
+            HStack {
+                Image(systemName: "checkmark.seal.fill").foregroundColor(.green)
+                Text("Approved")
+                    .foregroundColor(.green)
+                    .font(LaskoFont.bodyMedium(14))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.green.opacity(0.2))
+            .clipShape(Capsule())
             .onAppear {
-                // Initialize local state from the incoming post
-                isLiked = post.isLiked
-                likesCount = post.likes
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    onEnterAuthenticated()
+                }
             }
         }
-        .buttonStyle(PlainButtonStyle())
-        .background(
-            Rectangle()
-                .fill(Color.white.opacity(0.05))
-        )
-        .overlay(
-            Rectangle()
-                .frame(height: 1)
-                .foregroundColor(LASKDesignSystem.Colors.divider),
-            alignment: .bottom
-        )
     }
-    
-    private func timeAgoString(from date: Date) -> String {
-        let now = Date()
-        let timeInterval = now.timeIntervalSince(date)
-        
-        if timeInterval < 60 {
-            return "now"
-        } else if timeInterval < 3600 {
-            let minutes = Int(timeInterval / 60)
-            return "\(minutes)m"
-        } else if timeInterval < 86400 {
-            let hours = Int(timeInterval / 3600)
-            return "\(hours)h"
-        } else {
-            let days = Int(timeInterval / 86400)
-            return "\(days)d"
+
+    private var telestaiFooter: some View {
+        VStack(spacing: 6) {
+            Text("Part of the Telestai Ecosystem")
+                .font(LaskoFont.caption(12))
+                .foregroundColor(.white.opacity(0.6))
+                .multilineTextAlignment(.center)
+            Image("TelestaiLogo")
+                .resizable()
+                .renderingMode(.original)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 30, height: 30)
+                .opacity(0.95)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 16)
     }
 }
 
-// Telestai reward button component
+// MARK: - Shared helpers (editors, composer stubs, reward)
+
 struct TelestaiRewardActionButton: View {
     @State private var showReward = false
-    private let gold = Color(red: 156/255, green: 152/255, blue: 118/255) // #9C9876
+    private let gold = Color(red: 156 / 255, green: 152 / 255, blue: 118 / 255)
     @State private var isActive = false
-    private let inactiveColor = LASKDesignSystem.Colors.textSecondary
-    
+
     var body: some View {
         HStack(spacing: 6) {
             Button(action: {
@@ -788,21 +249,17 @@ struct TelestaiRewardActionButton: View {
                     withAnimation(.easeOut(duration: 0.2)) {
                         showReward = false
                     }
-                    // Let it stay gold; remove next line if we want it to return to gray
-                    // isActive = false
                 }
             }) {
-                // Use TelestaiLogo set to template mode for tint control
                 Image("TelestaiLogo")
                     .renderingMode(.template)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 22, height: 22)
-                    .foregroundColor(isActive ? gold : inactiveColor)
+                    .foregroundColor(isActive ? gold : Look.secondary)
                     .scaleEffect(showReward ? 1.12 : 1.0)
             }
-            .buttonStyle(PlainButtonStyle())
-            // Reserve horizontal space to avoid layout shift and fade the label
+            .buttonStyle(.plain)
             Text("+10 TLS")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(gold)
@@ -813,366 +270,98 @@ struct TelestaiRewardActionButton: View {
     }
 }
 
-// Modern profile view
-struct ModernProfileView: View {
-    @EnvironmentObject var laskoService: LASKOService
-    @Environment(\.dismiss) private var dismiss
-    @State private var showingImagePicker = false
-    @State private var showingBannerImagePicker = false
-    @State private var showingNameEditor = false
-    @State private var showingBioEditor = false
-    @State private var profileImage: UIImage?
-    @State private var bannerImage: UIImage?
-    // Username is now managed by LASKOService
-    @State private var bio = "Building the future of decentralized social media on LASKO"
-    @State private var tlsAddress = ""
-    @State private var scrollOffset: CGFloat = 0
-    
-    // Remove mock posts; profile should reflect only the current user's real posts
-    private var userPosts: [Post] {
-        let addr: String? = laskoService.currentTLSAddress ?? (tlsAddress.isEmpty ? nil : tlsAddress)
-        return laskoService.posts.filter { p in
-            guard let a = addr, !a.isEmpty else { return false }
-            return p.tlsAddress == a
-        }
-    }
-    
-    var body: some View {
-        ZStack {
-            LASKDesignSystem.Colors.background
-                .ignoresSafeArea()
-            
-            ScrollView {
-                VStack(spacing: 0) {
-                    // Clear Banner (no image)
-                    ZStack(alignment: .bottomTrailing) {
-                        Rectangle()
-                            .fill(Color.clear)
-                            .frame(height: 120)
-                        
-                        // Banner image picker button
-                        Button(action: {
-                            showingBannerImagePicker = true
-                        }) {
-                            Image(systemName: "camera.fill")
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundColor(LASKDesignSystem.Colors.text)
-                                .frame(width: 32, height: 32)
-                                .background(LASKDesignSystem.Colors.cardBackground.opacity(0.8))
-                                .clipShape(Circle())
-                        }
-                        .padding(.trailing, 16)
-                        .padding(.bottom, 8)
-                    }
-                    
-                    // Profile content
-                    VStack(spacing: 16) {
-                        // Profile picture and name section - TOP LEFT layout
-                        HStack(alignment: .top, spacing: 16) {
-                            // Profile picture - smaller and top left
-                            ZStack(alignment: .bottomTrailing) {
-                                if let profileImage = profileImage {
-                                    Image(uiImage: profileImage)
-                                        .resizable()
-                                        .aspectRatio(contentMode: .fill)
-                                        .frame(width: 60, height: 60)
-                                        .clipShape(Circle())
-                                        .shadow(color: Color(red: 1.0, green: 0.6, blue: 0.0).opacity(0.3), radius: 8, x: 0, y: 4)
-                                } else {
-                                    Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [
-                                                    Color(red: 1.0, green: 0.6, blue: 0.0),
-                                                    Color(red: 1.0, green: 0.4, blue: 0.0)
-                                                ],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 60, height: 60)
-                                        .shadow(color: Color(red: 1.0, green: 0.6, blue: 0.0).opacity(0.3), radius: 8, x: 0, y: 4)
-                                    
-                                    Text("U")
-                                        .font(.system(size: 24, weight: .bold))
-                                        .foregroundColor(LASKDesignSystem.Colors.text)
-                                }
-                                
-                                // Profile image picker button
-                                Button(action: {
-                                    showingImagePicker = true
-                                }) {
-                                    Image(systemName: "camera.fill")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(LASKDesignSystem.Colors.text)
-                                        .frame(width: 20, height: 20)
-                                        .background(LASKDesignSystem.Colors.cardBackground.opacity(0.8))
-                                        .clipShape(Circle())
-                                }
-                            }
-                            
-                            // Name and TLS address - VERTICAL layout
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 8) {
-                                    Text(laskoService.username)
-                                        .font(.system(size: 18, weight: .bold))
-                                        .foregroundColor(LASKDesignSystem.Colors.text)
-                                    
-                                    // Edit name button
-                                    Button(action: {
-                                        showingNameEditor = true
-                                    }) {
-                                        Image(systemName: "pencil")
-                                            .font(.system(size: 12, weight: .medium))
-                                            .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                                    }
-                                    
-                                    // User rank badge
-                                    Image(systemName: "crown.fill")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(Color(red: 1.0, green: 0.6, blue: 0.0))
-                                        .shadow(color: Color(red: 1.0, green: 0.6, blue: 0.0).opacity(0.4), radius: 3, x: 0, y: 2)
-                                }
-                                
-                                Text(tlsAddress.isEmpty ? (laskoService.currentTLSAddress ?? "") : tlsAddress)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                            }
-                            
-                            Spacer()
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, -40) // Overlap with banner
-                        
-                        // Bio
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Bio")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundColor(LASKDesignSystem.Colors.text)
-                                
-                                Spacer()
-                                
-                                Button(action: {
-                                    showingBioEditor = true
-                                }) {
-                                    Image(systemName: "pencil")
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                                }
-                            }
-                            
-                            Text(bio)
-                                .font(.system(size: 14, weight: .regular))
-                                .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                                .lineLimit(3)
-                        }
-                        .padding(.horizontal, 20)
-                        
-                        // Compact stats (Twitter-style) - smaller and tucked
-                        HStack(spacing: 20) {
-                            HStack(spacing: 4) {
-                                Text("\(userPosts.count)")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundColor(LASKDesignSystem.Colors.text)
-                                Text("Posts")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                            }
-                            
-                            HStack(spacing: 4) {
-                                Text("0")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundColor(LASKDesignSystem.Colors.text)
-                                Text("Following")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                            }
-                            
-                            HStack(spacing: 4) {
-                                Text("0")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundColor(LASKDesignSystem.Colors.text)
-                                Text("Followers")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
-                        
-                        // White page break
-                        Rectangle()
-                            .fill(Color.white.opacity(0.1))
-                            .frame(height: 1)
-                            .padding(.horizontal, 20)
-                            .padding(.top, 16)
-                        
-                        // User's posts section
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Posts")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 20)
-                            
-                            // User's posts only
-                            LazyVStack(spacing: 0) {
-                                ForEach(userPosts, id: \.id) { post in
-                                    ModernPostCard(post: post) {}
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button(action: {
-                    dismiss()
-                }) {
-                    Image(systemName: "arrow.left")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundColor(Color(red: 1.0, green: 0.6, blue: 0.0))
-                        .frame(width: 32, height: 32)
-                        .background(Color.white.opacity(0.1))
-                        .clipShape(Circle())
-                }
-            }
-        }
-        .sheet(isPresented: $showingImagePicker) {
-            ImagePicker(selectedImage: $profileImage)
-        }
-        .sheet(isPresented: $showingBannerImagePicker) {
-            ImagePicker(selectedImage: $bannerImage)
-        }
-        .sheet(isPresented: $showingNameEditor) {
-            NameEditorView(username: $laskoService.username)
-        }
-        .sheet(isPresented: $showingBioEditor) {
-            BioEditorView(bio: $bio)
-        }
-        .onAppear {
-            // Initialize TLS address from service for display
-            if tlsAddress.isEmpty {
-                tlsAddress = laskoService.currentTLSAddress ?? tlsAddress
-            }
-        }
-    }
-}
-
-// Name editor view
 struct NameEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var username: String
     @State private var tempUsername: String
-    
+
     init(username: Binding<String>) {
         self._username = username
         self._tempUsername = State(initialValue: username.wrappedValue)
     }
-    
+
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 20) {
                 Text("Edit Username")
                     .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(LASKDesignSystem.Colors.text)
-                
+                    .foregroundColor(Look.ink)
+
                 TextField("Username", text: $tempUsername)
                     .textFieldStyle(RoundedBorderTextFieldStyle())
                     .padding(.horizontal, 20)
-                
-                Button("Save") {
+
+                FillButton(title: "Save") {
                     username = tempUsername
                     dismiss()
                 }
-                .foregroundColor(.white)
-                .padding(.horizontal, 30)
-                .padding(.vertical, 12)
-                .background(LASKDesignSystem.Colors.primary)
-                .cornerRadius(8)
-                
+                .padding(.horizontal, 20)
+
                 Spacer()
             }
             .padding()
-            .background(LASKDesignSystem.Colors.background)
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Look.canvas)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                    .foregroundColor(LASKDesignSystem.Colors.primary)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .foregroundColor(Look.orange)
                 }
             }
         }
     }
 }
 
-// Bio editor view
 struct BioEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var bio: String
     @State private var tempBio: String
-    
+
     init(bio: Binding<String>) {
         self._bio = bio
         self._tempBio = State(initialValue: bio.wrappedValue)
     }
-    
+
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 20) {
                 Text("Edit Bio")
                     .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(LASKDesignSystem.Colors.text)
-                
+                    .foregroundColor(Look.ink)
+
                 TextEditor(text: $tempBio)
                     .frame(height: 100)
                     .padding(8)
-                    .background(LASKDesignSystem.Colors.cardBackground.opacity(0.3))
-                    .cornerRadius(8)
+                    .background(Look.wash)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.horizontal, 20)
-                
-                Button("Save") {
+
+                FillButton(title: "Save") {
                     bio = tempBio
                     dismiss()
                 }
-                .foregroundColor(.white)
-                .padding(.horizontal, 30)
-                .padding(.vertical, 12)
-                .background(LASKDesignSystem.Colors.primary)
-                .cornerRadius(8)
-                
+                .padding(.horizontal, 20)
+
                 Spacer()
             }
             .padding()
-            .background(Color(red: 0.15, green: 0.15, blue: 0.15))
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Look.canvas)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                    .foregroundColor(.orange)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .foregroundColor(Look.orange)
                 }
             }
         }
     }
 }
 
-// Composer moved to separate file
-
-// MARK: - Lightweight Formatting Toolbar & Preview
 struct FormattingToolbar: View {
     @Binding var text: String
     var body: some View {
         HStack(spacing: 12) {
             Button(action: { surround(with: "**") }) { Text("B").fontWeight(.bold) }
-            Button(action: { surround(with: "*") })  { Text("I").italic() }
-            Button(action: { surround(with: "`") })  { Text("Code").font(.caption) }
+            Button(action: { surround(with: "*") }) { Text("I").italic() }
+            Button(action: { surround(with: "`") }) { Text("Code").font(.caption) }
             Button(action: { text.append("\n\n• ") }) { Text("• List").font(.caption) }
             Spacer()
             Text("\(text.count)/1000")
@@ -1195,14 +384,13 @@ struct RichPreview: View {
     }
 }
 
-// MARK: - Poll Maker & Scheduler Sheets (basic stubs to satisfy compiler)
 struct PollMakerSheet: View {
     @Binding var options: [String]
     @Binding var durationHours: Int
     @Environment(\.dismiss) private var dismiss
     @State private var newOption: String = ""
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 12) {
                 HStack {
                     TextField("Add option", text: $newOption)
@@ -1236,7 +424,7 @@ struct SchedulerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var tempDate: Date = Date().addingTimeInterval(3600)
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 16) {
                 DatePicker("Schedule", selection: $tempDate, displayedComponents: [.date, .hourAndMinute])
                     .datePickerStyle(.graphical)
@@ -1253,35 +441,9 @@ struct SchedulerSheet: View {
     }
 }
 
-// MARK: - Styled toolbar elements
-private struct ToolbarIcon: View {
-    let system: String
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(Color.black.opacity(0.06))
-                    .frame(width: 32, height: 32)
-                Image(systemName: system)
-                    .foregroundColor(.black)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-private struct ToolbarDivider: View {
-    var body: some View { Rectangle().fill(Color.black.opacity(0.08)).frame(width: 1, height: 22) }
-}
-
-// Helper function to get rank image name
 func getRankImageName(for rank: String) -> String? {
     switch rank {
-    case "Bronze":
-        return "medal.fill"
-    case "Silver":
-        return "medal.fill"
-    case "Gold":
+    case "Bronze", "Silver", "Gold":
         return "medal.fill"
     case "Platinum":
         return "crown.fill"
@@ -1292,105 +454,8 @@ func getRankImageName(for rank: String) -> String? {
     }
 }
 
-// Slide-out side menu
-struct LASKOSideMenuView: View {
-    let close: () -> Void
-    let openFluxDrive: () -> Void
-    let openSubscription: () -> Void
-    let openSettings: () -> Void
-    let openSupport: () -> Void
-    @StateObject private var themeManager = LASKThemeManager.shared
-
-    var body: some View {
-        ZStack(alignment: .trailing) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("Menu")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(LASKDesignSystem.Colors.text)
-                    Spacer()
-                    Button(action: close) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-
-                Divider().background(LASKDesignSystem.Colors.border)
-
-                Group {
-                    if LASKOFeatureFlags.fluxDriveEnabled {
-                        sideRowAsset(title: "FluxDrive Storage", assetName: "FluxIcon", action: openFluxDrive)
-                    }
-                    if LASKOFeatureFlags.subscriptionEnabled {
-                        sideRow(title: "Subscription", systemImage: "lock.shield", action: openSubscription)
-                    }
-                    sideRow(title: "Settings", systemImage: "gearshape.fill", action: openSettings)
-                    sideRow(title: "Support & Help", systemImage: "questionmark.circle.fill", action: openSupport)
-                    sideRow(title: "Theme: \(themeManager.currentTheme)", systemImage: "paintbrush.fill", action: {
-                        themeManager.currentTheme = themeManager.currentTheme == "Light" ? "Dark" : "Light"
-                    })
-                }
-                .padding(.top, 6)
-
-                Spacer()
-            }
-            .frame(width: 280)
-            .background(LASKDesignSystem.Colors.background)
-            .overlay(
-                RoundedRectangle(cornerRadius: 0)
-                    .stroke(LASKDesignSystem.Colors.border, lineWidth: 1)
-            )
-        }
-    }
-
-    @ViewBuilder
-    private func sideRow(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(LASKDesignSystem.Colors.primary)
-                Text(title)
-                    .foregroundColor(LASKDesignSystem.Colors.text)
-                    .font(.system(size: 16, weight: .medium))
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-
-    @ViewBuilder
-    private func sideRowAsset(title: String, assetName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(assetName)
-                    .resizable()
-                    .renderingMode(.original)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 18, height: 18)
-                Text(title)
-                    .foregroundColor(LASKDesignSystem.Colors.text)
-                    .font(.system(size: 16, weight: .medium))
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundColor(LASKDesignSystem.Colors.textSecondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-}
-
-
-
 #Preview {
     ContentView()
+        .environmentObject(LASKOService())
+        .environmentObject(AuthUIState())
 }
