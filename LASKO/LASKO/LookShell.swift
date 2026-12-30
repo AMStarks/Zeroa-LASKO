@@ -138,14 +138,14 @@ struct ComingSoonTab: View {
             TabScreenHeader(title: title)
             Spacer()
             Image(systemName: systemImage)
-                .font(.system(size: 56, weight: .light))
+                .font(LaskoFont.hero(56))
                 .foregroundColor(Look.orange.opacity(0.7))
             Text("Coming soon")
-                .font(.system(size: 22, weight: .bold))
+                .font(LaskoFont.hero(22))
                 .foregroundColor(Look.ink)
                 .padding(.top, 12)
             Text(blurb)
-                .font(.system(size: 15))
+                .font(LaskoFont.body(15))
                 .foregroundColor(Look.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
@@ -188,7 +188,7 @@ struct LookHomeFeed: View {
 
             if shell.isGuest {
                 Text("You’re a guest. Join via Zeroa to post, reply, or like.")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(LaskoFont.bodyMedium(13))
                     .foregroundColor(Look.deep)
                     .frame(maxWidth: .infinity)
                     .padding(10)
@@ -197,7 +197,7 @@ struct LookHomeFeed: View {
                 HStack(spacing: 10) {
                     Image(systemName: "link.circle.fill").foregroundColor(Look.orange)
                     Text("Connect to Zeroa to post and comment")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(LaskoFont.bodyMedium(14))
                         .foregroundColor(Look.ink)
                     Spacer()
                 }
@@ -226,7 +226,7 @@ struct LookHomeFeed: View {
                     LazyVStack(spacing: 12) {
                         if visiblePosts.isEmpty {
                             Text("No posts yet. Pull to refresh, or compose the first one.")
-                                .font(.system(size: 15))
+                                .font(LaskoFont.body(15))
                                 .foregroundColor(Look.secondary)
                                 .padding(24)
                         }
@@ -279,21 +279,21 @@ struct LookPostCard: View {
                         postAvatar
                         VStack(alignment: .leading, spacing: 2) {
                             Text(laskoService.getDisplayName(for: post.author))
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(LaskoFont.button(15))
                                 .foregroundColor(Look.ink)
                             Text(lookTimeAgo(from: post.timestamp))
-                                .font(.system(size: 12))
+                                .font(LaskoFont.caption(12))
                                 .foregroundColor(Look.secondary)
                         }
                         Spacer()
                         if let rank = getRankImageName(for: post.userRank) {
                             Image(systemName: rank)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(LaskoFont.button(14))
                                 .foregroundColor(Look.orange)
                         }
                     }
                     Text(post.content)
-                        .font(.system(size: 16))
+                        .font(LaskoFont.body(16))
                         .foregroundColor(Look.ink)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -386,9 +386,9 @@ struct LookPostCard: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(LaskoFont.bodyMedium(16))
                 Text("\(count)")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(LaskoFont.bodyMedium(10))
             }
             .foregroundColor(active ? activeColor : Look.secondary)
         }
@@ -461,11 +461,11 @@ struct LookProfileTab: View {
                     if !shell.isGuest {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Your posts")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(LaskoFont.button(17))
                                 .foregroundColor(Look.ink)
                             if userPosts.isEmpty {
                                 Text("Posts you create will show up here.")
-                                    .font(.system(size: 14))
+                                    .font(LaskoFont.body(14))
                                     .foregroundColor(Look.secondary)
                                     .padding(.vertical, 8)
                             } else {
@@ -481,7 +481,7 @@ struct LookProfileTab: View {
                     Button(shell.isGuest ? "Leave guest" : "Sign out") {
                         showLogout = true
                     }
-                    .font(.system(size: 16, weight: .medium))
+                    .font(LaskoFont.bodyMedium(16))
                     .foregroundColor(Look.down)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
@@ -499,8 +499,9 @@ struct LookProfileTab: View {
             Button("Cancel", role: .cancel) {}
             Button(shell.isGuest ? "Leave" : "Sign out", role: .destructive) {
                 if !shell.isGuest {
-                    // Clear auth presentation; session teardown is soft (Zeroa holds wallet).
+                    // Soft sign-out of LASKO session; Zeroa wallet remains.
                     authUIState.step = .idle
+                    laskoService.clearPersistedZeroaSession()
                 }
                 shell.leaveToWelcome()
             }
@@ -520,12 +521,12 @@ struct LookProfileTab: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text(shell.isGuest ? "Guest" : (laskoService.username.isEmpty ? "LASKO user" : laskoService.username))
-                        .font(.system(size: 20, weight: .bold))
+                        .font(LaskoFont.heading(20))
                         .foregroundColor(Look.ink)
                     if !shell.isGuest {
                         Button { showingNameEditor = true } label: {
                             Image(systemName: "pencil")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(LaskoFont.bodyMedium(12))
                                 .foregroundColor(Look.secondary)
                         }
                         .buttonStyle(.plain)
@@ -533,12 +534,12 @@ struct LookProfileTab: View {
                 }
                 if shell.isGuest {
                     Text("Join via Zeroa to edit your profile and post.")
-                        .font(.system(size: 14))
+                        .font(LaskoFont.body(14))
                         .foregroundColor(Look.secondary)
                 } else {
                     Button { showingBioEditor = true } label: {
                         Text(bio)
-                            .font(.system(size: 14))
+                            .font(LaskoFont.body(14))
                             .foregroundColor(Look.secondary)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -546,7 +547,7 @@ struct LookProfileTab: View {
                     .buttonStyle(.plain)
                     if let addr = laskoService.currentTLSAddress, !addr.isEmpty {
                         Text(String(addr.prefix(12)) + "…" + String(addr.suffix(6)))
-                            .font(.system(size: 13, weight: .medium))
+                            .font(LaskoFont.bodyMedium(13))
                             .foregroundColor(Look.deep)
                     }
                 }

@@ -10,12 +10,32 @@ struct LASKOSettingsView: View {
 
     @State private var showBlockedUsers = false
     @State private var showGuidelines = false
+    @State private var showLicenses = false
+
+    private var openLicensesForUITest: Bool {
+        ProcessInfo.processInfo.arguments.contains("-UI_TEST_OPEN_LICENSES")
+    }
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var deleteError: String?
     @State private var showDeleteError = false
 
     var body: some View {
+        Group {
+            if showLicenses {
+                LicensesView(onBack: { showLicenses = false })
+            } else {
+                settingsRoot
+            }
+        }
+        .onAppear {
+            if openLicensesForUITest {
+                showLicenses = true
+            }
+        }
+    }
+
+    private var settingsRoot: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 ScreenHeader(title: "Settings", back: { dismiss() })
@@ -23,7 +43,7 @@ struct LASKOSettingsView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Preferences")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(LaskoFont.subhead(13))
                             .foregroundColor(Look.secondary)
 
                         LookCard {
@@ -37,7 +57,7 @@ struct LASKOSettingsView: View {
                         }
 
                         Text("Safety & Community")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(LaskoFont.subhead(13))
                             .foregroundColor(Look.secondary)
                             .padding(.top, 4)
 
@@ -57,18 +77,48 @@ struct LASKOSettingsView: View {
                             }
                         }
 
+                        Text("About")
+                            .font(LaskoFont.subhead(13))
+                            .foregroundColor(Look.secondary)
+                            .padding(.top, 4)
+
+                        LookCard {
+                            Button {
+                                showLicenses = true
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "doc.text.fill")
+                                        .font(.system(size: 18, weight: .medium))
+                                        .foregroundColor(Look.orange)
+                                        .frame(width: 24)
+                                    Text("Licences")
+                                        .font(LaskoFont.body(16))
+                                        .foregroundColor(Look.ink)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundColor(Look.secondary.opacity(0.5))
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("settings.licenses")
+                        }
+
                         Text("Account")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(LaskoFont.subhead(13))
                             .foregroundColor(Look.secondary)
                             .padding(.top, 4)
 
                         LookCard {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("Delete Account")
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(LaskoFont.button(16))
                                     .foregroundColor(Look.down)
                                 Text("Remove local LASKO data and request off-chain deletion for your connected address. On-chain Telestai records cannot be erased.")
-                                    .font(.system(size: 13))
+                                    .font(LaskoFont.caption(13))
                                     .foregroundColor(Look.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
 
@@ -78,7 +128,7 @@ struct LASKOSettingsView: View {
                                             ProgressView().tint(.white)
                                         }
                                         Text(isDeleting ? "Deleting…" : "Delete Account")
-                                            .font(.system(size: 15, weight: .semibold))
+                                            .font(LaskoFont.button(15))
                                     }
                                     .foregroundColor(.white)
                                     .frame(maxWidth: .infinity)
@@ -148,10 +198,10 @@ struct LASKOSettingsView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(LaskoFont.button(16))
                     .foregroundColor(Look.ink)
                 Text(subtitle)
-                    .font(.system(size: 13))
+                    .font(LaskoFont.caption(13))
                     .foregroundColor(Look.secondary)
             }
             Spacer()
@@ -173,7 +223,7 @@ struct CommunityGuidelinesView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("LASKO has zero tolerance for objectionable content and abusive users.")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(LaskoFont.button(15))
                         .foregroundColor(Look.ink)
 
                     Text("""
@@ -183,7 +233,7 @@ struct CommunityGuidelinesView: View {
                     • Manage blocks in Settings → Blocked Users.
                     • Violations may result in removal from the LASKO / Halo network.
                     """)
-                        .font(.system(size: 14))
+                        .font(LaskoFont.body(14))
                         .foregroundColor(Look.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
