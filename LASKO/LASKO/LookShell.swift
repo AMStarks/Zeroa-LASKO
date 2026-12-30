@@ -499,8 +499,9 @@ struct LookProfileTab: View {
             Button("Cancel", role: .cancel) {}
             Button(shell.isGuest ? "Leave" : "Sign out", role: .destructive) {
                 if !shell.isGuest {
-                    // Clear auth presentation; session teardown is soft (Zeroa holds wallet).
+                    // Soft sign-out of LASKO session; Zeroa wallet remains.
                     authUIState.step = .idle
+                    laskoService.clearPersistedZeroaSession()
                 }
                 shell.leaveToWelcome()
             }
